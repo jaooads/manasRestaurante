@@ -6,6 +6,23 @@ const tbodyHistorico = document.querySelector("#historicoCaixa tbody");
 let caixaAberto = null;
 let caixas = [];
 
+
+function mostrarNotificacao(msg, tipo = "success") {
+    const notif = document.createElement("div");
+    notif.textContent = msg;
+    notif.style.position = "fixed";
+    notif.style.top = "20px";
+    notif.style.right = "20px";
+    notif.style.padding = "10px 20px";
+    notif.style.backgroundColor = tipo === "error" ? "#ef4444" : "#4CAF50";
+    notif.style.color = "#fff";
+    notif.style.borderRadius = "8px";
+    notif.style.zIndex = "9999";
+    notif.style.boxShadow = "0 4px 10px rgba(0,0,0,0.3)";
+    document.body.appendChild(notif);
+    setTimeout(() => notif.remove(), 2500);
+}
+
 // Carregar status do caixa
 async function carregarCaixa() {
     try {
@@ -84,7 +101,7 @@ document.getElementById("abrirCaixaBtn").addEventListener("click", async () => {
     try {
         const res = await fetch("http://localhost:3000/api/caixa/abrir", { method: "POST" });
         const data = await res.json();
-        alert(data.msg);
+        mostrarNotificacao(data.msg);
         carregarCaixa();
     } catch (err) {
         console.error("Erro ao abrir caixa:", err);
@@ -96,7 +113,7 @@ document.getElementById("fecharCaixaBtn").addEventListener("click", async () => 
     try {
         const res = await fetch("http://localhost:3000/api/caixa/fechar", { method: "POST" });
         const data = await res.json();
-        alert(`${data.msg}. Total vendido: R$ ${data.totalVendido.toFixed(2)}`);
+        mostrarNotificacao(`${data.msg}. Total vendido: R$ ${data.totalVendido.toFixed(2)}`);
         carregarCaixa();
     } catch (err) {
         console.error("Erro ao fechar caixa:", err);

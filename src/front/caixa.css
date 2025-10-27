@@ -122,21 +122,6 @@ tbody tr:nth-child(even) {
     background-color: #2f2f48;
 }
 
-@media (max-width: 768px) {
-    #resumoCaixa {
-        flex-direction: column;
-    }
-
-    header {
-        flex-direction: column;
-        gap: 10px;
-    }
-
-    button {
-        width: 100%;
-    }
-}
-
 #acoesCaixa {
     margin-top: 40px;
     display: flex;
@@ -147,21 +132,33 @@ tbody tr:nth-child(even) {
 #acoesCaixa button {
     padding: 12px 24px;
     font-size: 16px;
-    border: none;
-    border-radius: 8px;
-    cursor: pointer;
     background: #2563eb;
     color: #fff;
-    transition: 0.2s;
     gap: 100px;
+    transition: 0.2s;
 }
 
 #acoesCaixa button:hover {
     background: #1e40af;
 }
 
+#historicoCaixasBtn {
+    padding: 12px 24px;
+    font-size: 16px;
+    background: #2563eb;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: 0.2s;
+}
 
-.modal {
+#historicoCaixasBtn:hover {
+    background: #1e40af;
+}
+
+.modal,
+.modal-pagamento {
     position: fixed;
     inset: 0;
     background: rgba(0, 0, 0, 0.6);
@@ -172,68 +169,7 @@ tbody tr:nth-child(even) {
 }
 
 .modal-conteudo {
-    background: #fff;
-    padding: 20px 30px;
-    border-radius: 12px;
-    max-width: 900px;
-    width: 90%;
-    max-height: 80vh;
-    overflow-y: auto;
-    box-shadow: 0 0 15px rgba(0, 0, 0, 0.3);
-}
-
-#tabelaHistoricoCaixas {
-    width: 100%;
-    border-collapse: collapse;
-    margin-bottom: 20px;
-}
-
-#tabelaHistoricoCaixas th,
-#tabelaHistoricoCaixas td {
-    padding: 10px;
-    text-align: center;
-    border-bottom: 1px solid #ddd;
-}
-
-#tabelaHistoricoCaixas th {
-    background: #2563eb;
-    color: #fff;
-}
-
-#tabelaHistoricoCaixas tr:nth-child(even) {
-    background: #0077ff;
-}
-
-#historicoCaixasBtn {
-    padding: 12px 24px;
-    font-size: 16px;
-    border: none;
-    border-radius: 8px;
-    cursor: pointer;
-    background: #2563eb;
-    color: #fff;
-    transition: 0.2s;
-}
-
-/* Estilo base para os modais */
-.modal,
-.modal-pagamento {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background: rgba(0, 0, 0, 0.6);
-    /* Fundo escuro semi-transparente */
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    z-index: 1000;
-}
-
-.modal-conteudo {
     background: #f8fafc;
-    /* cor clara do modal */
     padding: 20px;
     border-radius: 10px;
     max-width: 90%;
@@ -242,7 +178,6 @@ tbody tr:nth-child(even) {
     box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
 }
 
-/* Tabelas dentro dos modais */
 .modal-conteudo table {
     width: 100%;
     border-collapse: collapse;
@@ -261,7 +196,6 @@ tbody tr:nth-child(even) {
     color: #fff;
 }
 
-/* Botão de fechar */
 .modal-conteudo button {
     padding: 10px 20px;
     background-color: #ef4444;
@@ -276,33 +210,7 @@ tbody tr:nth-child(even) {
     background-color: #b91c1c;
 }
 
-/* Responsivo para telas pequenas */
-@media (max-width: 768px) {
-    .modal-conteudo {
-        max-width: 95%;
-        max-height: 95%;
-        padding: 15px;
-    }
-
-    .modal-conteudo th,
-    .modal-conteudo td {
-        padding: 6px 8px;
-        font-size: 14px;
-    }
-
-    .modal-conteudo button {
-        padding: 8px 16px;
-        font-size: 14px;
-    }
-}
-
-/* Modal de vendas padronizado */
 #modalVendas {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
     background: rgba(0, 0, 0, 0.6);
     display: flex;
     justify-content: center;
@@ -356,4 +264,36 @@ tbody tr:nth-child(even) {
 
 #fecharModalVendas:hover {
     background: #b91c1c;
+}
+
+@media (max-width: 768px) {
+    #resumoCaixa {
+        flex-direction: column;
+    }
+
+    header {
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    button {
+        width: 100%;
+    }
+
+    .modal-conteudo {
+        max-width: 95%;
+        max-height: 95%;
+        padding: 15px;
+    }
+
+    .modal-conteudo th,
+    .modal-conteudo td {
+        padding: 6px 8px;
+        font-size: 14px;
+    }
+
+    .modal-conteudo button {
+        padding: 8px 16px;
+        font-size: 14px;
+    }
 }

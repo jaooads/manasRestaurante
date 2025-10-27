@@ -7,6 +7,25 @@ const pedidoItensList = document.getElementById("pedidoItensList");
 let produtos = [];
 let pedidoItens = [];
 
+
+function mostrarNotificacao(msg, tipo = "success") {
+    const notif = document.createElement("div");
+    notif.textContent = msg;
+    notif.style.position = "fixed";
+    notif.style.top = "20px";
+    notif.style.right = "20px";
+    notif.style.padding = "10px 20px";
+    notif.style.backgroundColor = tipo === "error" ? "#ef4444" : "#4CAF50";
+    notif.style.color = "#fff";
+    notif.style.borderRadius = "8px";
+    notif.style.zIndex = "9999";
+    notif.style.boxShadow = "0 4px 10px rgba(0,0,0,0.3)";
+    document.body.appendChild(notif);
+    setTimeout(() => notif.remove(), 2500);
+}
+
+
+
 // Carregar produtos
 async function carregarProdutos() {
     try {
@@ -25,7 +44,7 @@ document.getElementById("adicionarProdutoBtn").addEventListener("click", () => {
     const produtoNome = produtoSelect.value;
     const quantidade = Number(document.getElementById("quantidade").value);
     const produtoObj = produtos.find(p => p.nome === produtoNome);
-    if (!produtoObj || quantidade <= 0) return alert("Produto ou quantidade inválida");
+    if (!produtoObj || quantidade <= 0) return mostrarNotificacao("Produto ou quantidade inválida");
 
     pedidoItens.push({
         descricao: produtoObj.nome,
@@ -43,7 +62,7 @@ document.getElementById("adicionarProdutoBtn").addEventListener("click", () => {
 pedidoForm.addEventListener("submit", async e => {
     e.preventDefault();
     const clienteNome = document.getElementById("clienteNome").value;
-    if (!clienteNome || pedidoItens.length === 0) return alert("Preencha o cliente e adicione produtos");
+    if (!clienteNome || pedidoItens.length === 0) return mostrarNotificacao("Preencha o cliente e adicione produtos");
 
     const body = { clienteNome, itens: pedidoItens };
 
@@ -57,7 +76,7 @@ pedidoForm.addEventListener("submit", async e => {
         const data = await res.json();
 
         if (!res.ok) {
-            return alert(data.msg);
+            return mostrarNotificacao(data.msg);
         }
 
         pedidoItens = [];
@@ -137,7 +156,7 @@ window.abrirModalEditar = async function (pedidoId) {
     btnAdicionar.onclick = async () => {
         const produtoId = produtoSelect.value;
         const quantidade = Number(document.getElementById("quantidadeEditar").value);
-        if (!produtoId || quantidade <= 0) return alert("Produto ou quantidade inválida");
+        if (!produtoId || quantidade <= 0) return mostrarNotificacao("Produto ou quantidade inválida");
 
         await fetch(`http://localhost:3000/api/pedidos/${pedidoId}/adicionarItens`, {
             method: "POST",
@@ -272,12 +291,14 @@ document.getElementById('irCaixaBtn').addEventListener('click', () => {
 const modal = document.getElementById('modalProduto');
 document.getElementById('abrirModalProdutoBtn').onclick = () => modal.style.display = 'flex';
 document.getElementById('fecharModalProdutoBtn').onclick = () => modal.style.display = 'none';
+setTimeout(() => document.querySelector('input')?.focus(), 50);
+
 
 document.getElementById('salvarProdutoBtn').onclick = async () => {
     const nome = document.getElementById('nomeProduto').value;
     const preco = document.getElementById('precoProduto').value;
 
-    if (!nome || !preco) return alert('Preencha todos os campos');
+    if (!nome || !preco) return mostrarNotificacao('Preencha todos os campos');
 
     try {
         const resp = await fetch('http://localhost:3000/api/produto', {
