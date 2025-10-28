@@ -192,7 +192,16 @@ async function carregarPedidos() {
             return;
         }
 
-        pedidosTableBody.innerHTML = pedidos.map(p => {
+        // Filtrar apenas pedidos do dia atual
+        const hoje = new Date();
+        const pedidosHoje = pedidos.filter(p => {
+            const dataPedido = new Date(p.data);
+            return dataPedido.getDate() === hoje.getDate() &&
+                dataPedido.getMonth() === hoje.getMonth() &&
+                dataPedido.getFullYear() === hoje.getFullYear();
+        });
+
+        pedidosTableBody.innerHTML = pedidosHoje.map(p => {
             const itens = p.itens || [];
             return `
                 <tr>
@@ -216,6 +225,7 @@ async function carregarPedidos() {
         console.error("Erro ao carregar pedidos:", err);
     }
 }
+
 
 // Inicialização
 window.addEventListener("DOMContentLoaded", () => {

@@ -193,19 +193,20 @@ verVendasBtn.addEventListener("click", async () => {
         const res = await fetch("http://localhost:3000/api/caixaVendas");
         const data = await res.json();
 
-        const renderResumo = (containerId, vendas) => {
+        const renderResumo = (containerId, resumo) => {
             const container = document.getElementById(containerId);
-            container.innerHTML = ""; // limpar conteúdo
-            for (const [produto, info] of Object.entries(vendas)) {
+            container.innerHTML = "";
+            for (const [produto, info] of Object.entries(resumo)) {
                 const li = document.createElement("li");
                 li.textContent = `${produto} — ${info.quantidade} un — R$ ${info.valor.toFixed(2)}`;
                 container.appendChild(li);
             }
         };
 
-        renderResumo("vendasDia", data.dia);
-        renderResumo("vendasSemana", data.semana);
-        renderResumo("vendasMes", data.mes);
+        renderResumo("vendasDia", data.dia || {});
+        renderResumo("vendasSemana", data.semana || {});
+        renderResumo("vendasMes", data.mes || {});
+
 
     } catch (err) {
         console.error("Erro ao carregar vendas:", err);

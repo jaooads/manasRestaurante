@@ -79,8 +79,9 @@ export const caixaVendas = async (_req: Request, res: Response) => {
         };
 
         const hoje = new Date();
-        const inicioSemana = new Date(hoje);
-        inicioSemana.setDate(hoje.getDate() - hoje.getDay()); // domingo
+        const inicioDia = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
+        const inicioSemana = new Date(inicioDia);
+        inicioSemana.setDate(inicioDia.getDate() - 7);
         const inicioMes = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
 
         const somarItem = (map: Record<string, ResumoItem>, nome: string, qtd: number, valor: number) => {
@@ -91,17 +92,19 @@ export const caixaVendas = async (_req: Request, res: Response) => {
 
         vendas.forEach(pedido => {
             const dataPedido = new Date(pedido.data);
+            const dataNormalizada = new Date(dataPedido.getFullYear(), dataPedido.getMonth(), dataPedido.getDate());
+
             pedido.itens?.forEach(item => {
                 const { descricao, quantidade, precoUnitario } = item;
                 const valorTotal = quantidade * precoUnitario;
 
-                if (dataPedido.toDateString() === hoje.toDateString()) {
+                if (dataNormalizada.getTime() === inicioDia.getTime()) {
                     somarItem(resumo.dia, descricao, quantidade, valorTotal);
                 }
-                if (dataPedido >= inicioSemana) {
+                if (dataNormalizada >= inicioSemana) {
                     somarItem(resumo.semana, descricao, quantidade, valorTotal);
                 }
-                if (dataPedido >= inicioMes) {
+                if (dataNormalizada >= inicioMes) {
                     somarItem(resumo.mes, descricao, quantidade, valorTotal);
                 }
             });
@@ -113,5 +116,6 @@ export const caixaVendas = async (_req: Request, res: Response) => {
         res.status(400).json({ error: "Erro ao carregar vendas" });
     }
 };
+
 
 
