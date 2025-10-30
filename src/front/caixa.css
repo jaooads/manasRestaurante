@@ -297,3 +297,32 @@ tbody tr:nth-child(even) {
         font-size: 14px;
     }
 }
+
+#filtroPagamento {
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+#filtroPagamento label {
+    font-weight: 600;
+    color: #fff;
+    font-size: 16px;
+}
+
+#filtroSelect {
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: #2a2a3f;
+    color: #eaeaf5;
+    border: 1px solid #3a3a55;
+    font-size: 15px;
+    cursor: pointer;
+    transition: background 0.2s, border-color 0.2s;
+}
+
+#filtroSelect:hover {
+    background: #3a3a55;
+    border-color: #4b4b6b;
+}

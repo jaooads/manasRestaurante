@@ -215,3 +215,33 @@ table th {
         transform: translateX(0);
     }
 }
+
+#pedidosTable {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: auto;
+    text-align: center;
+    font-size: 15px;
+}
+
+#pedidosTable th,
+#pedidosTable td {
+    padding: 10px 8px;
+    white-space: nowrap;
+}
+
+main {
+    max-width: 95%;
+    margin: 30px auto;
+    overflow-x: auto;
+}
+
+form {
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+header {
+    text-align: center;
+}
+

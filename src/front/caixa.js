@@ -77,7 +77,7 @@ async function carregarMovimentacoes() {
 
 // Atualizar totais
 function atualizarTotais(pedidos) {
-    let total = 0, totalDinheiro = 0, totalPix = 0, totalCartao = 0;
+    let total = 0, totalDinheiro = 0, totalPix = 0, totalCartao = 0, totalNota = 0;
 
     pedidos.forEach(p => {
         if (p.status === "pago") {
@@ -85,6 +85,7 @@ function atualizarTotais(pedidos) {
             if (p.formaPagamento === "dinheiro") totalDinheiro += p.total;
             if (p.formaPagamento === "pix") totalPix += p.total;
             if (p.formaPagamento === "cartao") totalCartao += p.total;
+            if (p.formaPagamento === "nota") totalNota += p.total;
         }
     });
 
@@ -93,8 +94,10 @@ function atualizarTotais(pedidos) {
         <li>Dinheiro: R$ ${totalDinheiro.toFixed(2)}</li>
         <li>PIX: R$ ${totalPix.toFixed(2)}</li>
         <li>Cartão: R$ ${totalCartao.toFixed(2)}</li>
+        <li>Nota: R$ ${totalNota.toFixed(2)}</li>
     `;
 }
+
 
 // Abrir caixa
 document.getElementById("abrirCaixaBtn").addEventListener("click", async () => {
@@ -217,5 +220,42 @@ verVendasBtn.addEventListener("click", async () => {
 fecharModalVendas.addEventListener("click", () => {
     modalVendas.style.display = "none";
 });
+
+
+const filtroSelect = document.getElementById("filtroSelect");
+
+filtroSelect.addEventListener("change", async () => {
+    try {
+        const res = await fetch("http://localhost:3000/api/pedidos");
+        const pedidos = await res.json();
+        const pedidosDoCaixa = pedidos.filter(p => new Date(p.data) >= new Date(caixaAberto.dataAbertura));
+
+        const filtro = filtroSelect.value;
+        const pedidosFiltrados = filtro === "todos"
+            ? pedidosDoCaixa
+            : pedidosDoCaixa.filter(p => p.formaPagamento === filtro);
+
+        if (pedidosFiltrados.length === 0) {
+            tbodyHistorico.innerHTML = `<tr><td colspan="6">Nenhuma movimentação com ${filtro === "todos" ? "qualquer" : filtro}.</td></tr>`;
+            return;
+        }
+
+        tbodyHistorico.innerHTML = pedidosFiltrados.map(p => `
+            <tr>
+                <td>${p.id}</td>
+                <td>${p.Cliente?.nome || "-"}</td>
+                <td>${p.itens?.map(i => `${i.descricao} x${i.quantidade}`).join(", ") || "-"}</td>
+                <td>R$ ${p.total.toFixed(2)}</td>
+                <td>${p.formaPagamento?.toUpperCase() || "-"}</td>
+                <td>${new Date(p.data).toLocaleString()}</td>
+            </tr>
+        `).join("");
+    } catch (err) {
+        console.error("Erro ao filtrar pedidos:", err);
+    }
+});
+
+
+
 
 window.addEventListener("DOMContentLoaded", carregarCaixa);
