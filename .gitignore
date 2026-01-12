@@ -1,4 +1,38 @@
+# Node
 node_modules/
+npm-debug.log*
+yarn-error.log*
+
+# Electron build
 dist/
 dist_build/
+build/
+out/
+release/
 *.exe
+
+# Banco de dados local (CRÍTICO)
+database.sqlite
+*.sqlite
+*.sqlite3
+*.db
+
+# Prisma (se existir)
+prisma/dev.db
+prisma/*.db
+prisma/*.sqlite
+
+# Variáveis de ambiente
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+
+# VSCode
+.vscode/
+
+# Sistema
+.DS_Store
+Thumbs.db
