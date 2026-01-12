@@ -298,54 +298,122 @@ document.getElementById('irCaixaBtn').addEventListener('click', () => {
     window.location.href = 'caixa.html';
 });
 
-const modal = document.getElementById('modalProduto');
-document.getElementById('abrirModalProdutoBtn').onclick = () => modal.style.display = 'flex';
-document.getElementById('fecharModalProdutoBtn').onclick = () => modal.style.display = 'none';
-setTimeout(() => document.querySelector('input')?.focus(), 50);
+const modalProdutos = document.getElementById("modalProdutos");
+const abrirModalProdutosBtn = document.getElementById("abrirModalProdutosBtn");
+const fecharModalProdutosBtn = document.getElementById("fecharModalProdutosBtn");
 
+const listaProdutosDiv = document.getElementById("listaProdutos");
+const produtoIdForm = document.getElementById("produtoIdForm");
+const nomeProdutoInput = document.getElementById("nomeProduto");
+const precoProdutoInput = document.getElementById("precoProduto");
+const tituloProdutoForm = document.getElementById("tituloProdutoForm");
 
-document.getElementById('salvarProdutoBtn').onclick = async () => {
-    const nome = document.getElementById('nomeProduto').value;
-    const preco = document.getElementById('precoProduto').value;
+// abrir modal
+abrirModalProdutosBtn.onclick = async () => {
+    modalProdutos.style.display = "flex";
+    await carregarProdutosGerenciador();
+    setTimeout(() => nomeProdutoInput?.focus(), 50);
+};
 
-    if (!nome || !preco) return mostrarNotificacao('Preencha todos os campos');
+// fechar modal
+fecharModalProdutosBtn.onclick = () => {
+    modalProdutos.style.display = "none";
+    limparFormularioProduto();
+};
+
+// limpar form (volta para modo "Novo")
+function limparFormularioProduto() {
+    produtoIdForm.value = "";
+    nomeProdutoInput.value = "";
+    precoProdutoInput.value = "";
+    tituloProdutoForm.innerText = "Novo Produto";
+}
+
+// montar lista de produtos dentro do modal (com botão editar)
+async function carregarProdutosGerenciador() {
+    try {
+        const res = await fetch("http://localhost:3000/api/produtos");
+        const lista = await res.json();
+
+        // mantém seu array global produtos atualizado também
+        produtos = Array.isArray(lista) ? lista : [];
+
+        listaProdutosDiv.innerHTML = produtos.map(p => `
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <span>${p.nome} - R$${Number(p.preco).toFixed(2)}</span>
+                <button type="button" onclick="prepararEdicaoProduto(${p.id})">Editar</button>
+            </div>
+        `).join("");
+
+        // atualiza o select do pedido também
+        produtoSelect.innerHTML = produtos
+            .map(p => `<option value="${p.nome}">${p.nome} - R$${p.preco}</option>`)
+            .join("");
+
+    } catch (err) {
+        console.error("Erro ao carregar produtos (gerenciador):", err);
+        mostrarNotificacao("Erro ao carregar produtos", "error");
+    }
+}
+
+// deixar função global para o onclick do botão Editar
+window.prepararEdicaoProduto = (id) => {
+    const p = produtos.find(x => x.id === id);
+    if (!p) return;
+
+    produtoIdForm.value = p.id;
+    nomeProdutoInput.value = p.nome;
+    precoProdutoInput.value = p.preco;
+    tituloProdutoForm.innerText = "Editar Produto";
+    setTimeout(() => nomeProdutoInput?.focus(), 50);
+};
+
+// salvar (criar ou editar)
+document.getElementById("salvarProdutoBtn").onclick = async () => {
+    const id = produtoIdForm.value;
+    const nome = nomeProdutoInput.value.trim();
+    const preco = precoProdutoInput.value;
+
+    if (!nome || preco === "") return mostrarNotificacao("Preencha todos os campos", "error");
 
     try {
-        const resp = await fetch('http://localhost:3000/api/produto', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ nome, preco })
-        });
+        let resp;
+        let data;
 
-        const data = await resp.json();
+        if (!id) {
+            // CRIAR
+            resp = await fetch("http://localhost:3000/api/produto", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ nome, preco })
+            });
+            data = await resp.json();
 
-        // Substitui o alert por um modal de notificação temporário
-        const notif = document.createElement('div');
-        notif.textContent = data.msg;
-        notif.style.position = 'fixed';
-        notif.style.top = '20px';
-        notif.style.right = '20px';
-        notif.style.padding = '10px 20px';
-        notif.style.backgroundColor = '#4CAF50';
-        notif.style.color = '#fff';
-        notif.style.borderRadius = '8px';
-        notif.style.zIndex = '9999';
-        document.body.appendChild(notif);
+            if (!resp.ok) return mostrarNotificacao(data.msg || "Erro ao criar produto", "error");
 
-        setTimeout(() => notif.remove(), 2500);
+            mostrarNotificacao(data.msg || "Produto criado!");
+        } else {
+            // EDITAR (usa sua rota /api/editarProduto)
+            resp = await fetch("http://localhost:3000/api/editarProduto", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ id: Number(id), nome, preco: Number(preco) })
+            });
+            data = await resp.json();
 
-        if (resp.ok) {
-            modal.style.display = 'none';
-            document.getElementById('nomeProduto').value = '';
-            document.getElementById('precoProduto').value = '';
+            if (!resp.ok) return mostrarNotificacao(data.msg || "Erro ao editar produto", "error");
 
-            const option = document.createElement('option');
-            option.value = nome;
-            option.textContent = `${nome} - R$${preco}`;
-            produtoSelect.appendChild(option);
+            mostrarNotificacao(data.msg || "Produto atualizado!");
         }
+
+        // recarrega lista + select e limpa form
+        limparFormularioProduto();
+        await carregarProdutosGerenciador();
+        await carregarProdutos(); // mantém sua função original também, caso use em outros pontos
+
     } catch (err) {
-        console.error("Erro ao salvar produto:", err);
+        console.error("Erro ao salvar/editar produto:", err);
+        mostrarNotificacao("Erro ao salvar produto", "error");
     }
 };
 

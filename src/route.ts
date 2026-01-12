@@ -26,6 +26,7 @@ router.get("/caixaVendas", CaixaController.caixaVendas);
 // --------- PRODUTO ---------
 router.post("/produto", ProdutoController.criarProduto);
 router.get("/produtos", ProdutoController.listarProdutos);
+router.post("/editarProduto" , ProdutoController.editarProduto);
 
 // --------- HISTORICO CAIXA ---------
 router.get("/caixa/historico", historicoCaixaController.historicoCaixa);
