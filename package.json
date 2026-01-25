@@ -1,7 +1,6 @@
 {
   "name": "manasrestaurante",
   "version": "1.0.0",
-  "description": "Sistema completo para gerenciamento de restaurante.",
   "main": "dist/main.js",
   "type": "module",
   "scripts": {

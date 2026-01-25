@@ -326,3 +326,26 @@ tbody tr:nth-child(even) {
     background: #3a3a55;
     border-color: #4b4b6b;
 }
+
+body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background: url("manasRestaurante.PNG") center center no-repeat;
+    background-size: 60%;
+    opacity: 0.05;
+    pointer-events: none;
+    z-index: 0;
+}
+
+/* garante que o conteúdo fique por cima */
+body > * {
+    position: relative;
+    z-index: 1;
+}
+
+/* garante que os modais SEMPRE fiquem acima da marca d’água */
+.modal,
+.modal-pagamento {
+    z-index: 1000;
+}

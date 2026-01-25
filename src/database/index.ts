@@ -11,7 +11,7 @@ export const connectDB = async () => {
     try {
         await sequelize.authenticate();
         console.log("Conectado ao banco SQLite com sucesso!");
-        await sequelize.sync({ alter: true });
+        await sequelize.sync();
         console.log("Tabelas sincronizadas!");
     } catch (error) {
         console.error("Erro ao conectar no banco:", error);
