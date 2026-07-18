@@ -245,3 +245,38 @@ header {
     text-align: center;
 }
 
+.modal-divisao {
+    width: min(720px, 92vw);
+    max-height: 90vh;
+    overflow-y: auto;
+}
+
+.resumo-divisao {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 18px;
+}
+
+.resumo-divisao span {
+    background: #f1f5f9;
+    border-radius: 8px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+}
+
+.saldo-destaque { color: #dc2626; }
+.atalhos-divisao, .campos-pagamento { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; margin: 12px 0; }
+.atalhos-divisao label, .campos-pagamento label { display: flex; flex-direction: column; gap: 5px; flex: 1; }
+.atalhos-divisao input { width: 90px; }
+.ajuda-divisao { color: #64748b; flex: 2; padding-bottom: 8px; }
+.produtos-divisao { border: 1px solid #d1d5db; border-radius: 8px; padding: 10px; max-height: 160px; overflow: auto; }
+.produtos-divisao label { display: block; padding: 9px; border-radius: 6px; cursor: pointer; }
+.produtos-divisao label:hover { background: #f1f5f9; }
+.pagamentos-registrados { padding-left: 20px; }
+
+@media (max-width: 600px) {
+    .resumo-divisao { grid-template-columns: 1fr; }
+    .campos-pagamento { flex-direction: column; align-items: stretch; }
+}

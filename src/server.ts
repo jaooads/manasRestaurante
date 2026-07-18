@@ -42,6 +42,7 @@ export async function startServer() {
         });
     } catch (err) {
         console.error("Erro ao iniciar servidor:", err);
+        throw err;
     }
 }
 

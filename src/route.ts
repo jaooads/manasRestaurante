@@ -11,7 +11,6 @@ router.post("/pedido", PedidoController.criarPedido);
 router.get("/pedidos", PedidoController.listarPedidos);
 router.patch("/pedido/:pedidoId/status", PedidoController.atualizarStatusPedido);
 router.patch("/pedido/:id/pagamento", PedidoController.registrarPagamento);
-router.patch("/pedido/:id/pagamento", PedidoController.atualizarFormaPagamento);
 router.post("/pedidos/:id/adicionarItens", PedidoController.adicionarItem);
 router.get("/pedidos/:id", PedidoController.buscarPedidoPorId);
 router.delete("/pedidos/:pedidoId/removerItem/:itemId", PedidoController.removerItem);

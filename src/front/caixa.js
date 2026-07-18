@@ -2,9 +2,18 @@ const statusCaixa = document.getElementById("statusCaixa");
 const totalVendido = document.getElementById("totalVendido");
 const totaisPagamento = document.getElementById("totaisPagamento");
 const tbodyHistorico = document.querySelector("#historicoCaixa tbody");
+const ipcSistema = typeof require === "function" ? require("electron").ipcRenderer : null;
 
 let caixaAberto = null;
 let caixas = [];
+let ultimoStatusAtualizacao = null;
+
+function formasDoPedido(pedido) {
+    if (pedido.pagamentos?.length) {
+        return [...new Set(pedido.pagamentos.map(p => p.formaPagamento.toUpperCase()))].join(" + ");
+    }
+    return pedido.formaPagamento?.toUpperCase() || "-";
+}
 
 
 function mostrarNotificacao(msg, tipo = "success") {
@@ -64,7 +73,7 @@ async function carregarMovimentacoes() {
                 <td>${p.Cliente?.nome || "-"}</td>
                 <td>${p.itens?.map(i => `${i.descricao} x${i.quantidade}`).join(", ") || "-"}</td>
                 <td>R$ ${p.total.toFixed(2)}</td>
-                <td>${p.formaPagamento?.toUpperCase() || "-"}</td>
+                <td>${formasDoPedido(p)}</td>
                 <td>${new Date(p.data).toLocaleString()}</td>
             </tr>
         `).join("");
@@ -82,10 +91,19 @@ function atualizarTotais(pedidos) {
     pedidos.forEach(p => {
         if (p.status === "pago") {
             total += p.total;
-            if (p.formaPagamento === "dinheiro") totalDinheiro += p.total;
-            if (p.formaPagamento === "pix") totalPix += p.total;
-            if (p.formaPagamento === "cartao") totalCartao += p.total;
-            if (p.formaPagamento === "nota") totalNota += p.total;
+            if (p.pagamentos?.length) {
+                p.pagamentos.forEach(pg => {
+                    if (pg.formaPagamento === "dinheiro") totalDinheiro += Number(pg.valor);
+                    if (pg.formaPagamento === "pix") totalPix += Number(pg.valor);
+                    if (pg.formaPagamento === "cartao") totalCartao += Number(pg.valor);
+                    if (pg.formaPagamento === "nota") totalNota += Number(pg.valor);
+                });
+            } else {
+                if (p.formaPagamento === "dinheiro") totalDinheiro += p.total;
+                if (p.formaPagamento === "pix") totalPix += p.total;
+                if (p.formaPagamento === "cartao") totalCartao += p.total;
+                if (p.formaPagamento === "nota") totalNota += p.total;
+            }
         }
     });
 
@@ -168,7 +186,7 @@ function verPedidosDoCaixa(caixaId) {
             <td>${p.cliente}</td>
             <td>${p.itens?.map(i => `${i.descricao} x${i.quantidade}`).join(", ") || "-"}</td>
             <td>R$ ${p.total.toFixed(2)}</td>
-            <td>${p.formaPagamento}</td>
+            <td>${formasDoPedido(p)}</td>
             <td>${new Date(p.data).toLocaleString()}</td>
         </tr>
     `).join("");
@@ -233,7 +251,7 @@ filtroSelect.addEventListener("change", async () => {
         const filtro = filtroSelect.value;
         const pedidosFiltrados = filtro === "todos"
             ? pedidosDoCaixa
-            : pedidosDoCaixa.filter(p => p.formaPagamento === filtro);
+            : pedidosDoCaixa.filter(p => p.formaPagamento === filtro || p.pagamentos?.some(pg => pg.formaPagamento === filtro));
 
         if (pedidosFiltrados.length === 0) {
             tbodyHistorico.innerHTML = `<tr><td colspan="6">Nenhuma movimentação com ${filtro === "todos" ? "qualquer" : filtro}.</td></tr>`;
@@ -246,12 +264,116 @@ filtroSelect.addEventListener("change", async () => {
                 <td>${p.Cliente?.nome || "-"}</td>
                 <td>${p.itens?.map(i => `${i.descricao} x${i.quantidade}`).join(", ") || "-"}</td>
                 <td>R$ ${p.total.toFixed(2)}</td>
-                <td>${p.formaPagamento?.toUpperCase() || "-"}</td>
+                <td>${formasDoPedido(p)}</td>
                 <td>${new Date(p.data).toLocaleString()}</td>
             </tr>
         `).join("");
     } catch (err) {
         console.error("Erro ao filtrar pedidos:", err);
+    }
+});
+
+// Configurações, backups e atualizações
+const modalConfiguracoes = document.getElementById("modalConfiguracoes");
+const statusAtualizacao = document.getElementById("statusAtualizacao");
+const instalarAtualizacaoBtn = document.getElementById("instalarAtualizacaoBtn");
+const progressoAtualizacao = document.getElementById("progressoAtualizacao");
+
+function exibirStatusAtualizacao(status) {
+    if (!status) return;
+    ultimoStatusAtualizacao = status;
+    statusAtualizacao.textContent = status.mensagem || "";
+    statusAtualizacao.style.color = status.estado === "erro" ? "#dc2626" : "#334155";
+    instalarAtualizacaoBtn.style.display = status.estado === "pronto" ? "inline-block" : "none";
+
+    if (status.estado === "baixando" && Number.isFinite(status.percentual)) {
+        progressoAtualizacao.style.display = "block";
+        progressoAtualizacao.querySelector("div").style.width = `${status.percentual}%`;
+    } else {
+        progressoAtualizacao.style.display = "none";
+    }
+}
+
+async function carregarConfiguracoes() {
+    if (!ipcSistema) {
+        document.getElementById("versaoSistema").textContent = "modo navegador";
+        statusAtualizacao.textContent = "Abra esta tela pelo aplicativo instalado para gerenciar atualizações e backups.";
+        document.querySelectorAll(".configuracao-acoes button").forEach(botao => botao.disabled = true);
+        return;
+    }
+
+    try {
+        const info = await ipcSistema.invoke("system:get-info");
+        document.getElementById("versaoSistema").textContent = info.versao;
+        document.getElementById("caminhoBanco").textContent = info.banco;
+        document.getElementById("caminhoBackups").textContent = info.backups.pasta;
+        document.getElementById("ultimoBackup").textContent = info.backups.ultimo
+            ? `Último backup: ${new Date(info.backups.ultimo.data).toLocaleString()} (${info.backups.quantidade} salvos)`
+            : "Nenhum backup encontrado.";
+        exibirStatusAtualizacao(ultimoStatusAtualizacao || info.atualizacao || {
+            estado: info.instalado ? "aguardando" : "desenvolvimento",
+            mensagem: info.instalado ? "Clique para verificar se existe uma nova versão." : "Atualizações disponíveis após instalar o aplicativo."
+        });
+    } catch (error) {
+        statusAtualizacao.textContent = `Erro ao carregar configurações: ${error.message}`;
+    }
+}
+
+if (ipcSistema) {
+    ipcSistema.on("system:update-status", (_evento, status) => exibirStatusAtualizacao(status));
+}
+
+document.getElementById("abrirConfiguracoesBtn").addEventListener("click", async () => {
+    modalConfiguracoes.style.display = "flex";
+    await carregarConfiguracoes();
+});
+
+document.getElementById("fecharConfiguracoesBtn").addEventListener("click", () => {
+    modalConfiguracoes.style.display = "none";
+});
+
+document.getElementById("verificarAtualizacaoBtn").addEventListener("click", async () => {
+    if (!ipcSistema) return;
+    exibirStatusAtualizacao({ estado: "verificando", mensagem: "Verificando atualizações..." });
+    try {
+        const status = await ipcSistema.invoke("system:check-updates");
+        if (status) exibirStatusAtualizacao(status);
+    } catch (error) {
+        exibirStatusAtualizacao({ estado: "erro", mensagem: `Erro ao verificar: ${error.message}` });
+    }
+});
+
+instalarAtualizacaoBtn.addEventListener("click", () => {
+    if (ipcSistema) ipcSistema.invoke("system:install-update");
+});
+
+document.getElementById("criarBackupBtn").addEventListener("click", async event => {
+    if (!ipcSistema) return;
+    const botao = event.currentTarget;
+    botao.disabled = true;
+    botao.textContent = "Criando backup...";
+    try {
+        const resultado = await ipcSistema.invoke("system:create-backup");
+        mostrarNotificacao(`Backup salvo em ${resultado.caminho}`);
+        await carregarConfiguracoes();
+    } catch (error) {
+        mostrarNotificacao(`Erro no backup: ${error.message}`, "error");
+    } finally {
+        botao.disabled = false;
+        botao.textContent = "Fazer backup agora";
+    }
+});
+
+document.getElementById("abrirPastaBackupsBtn").addEventListener("click", () => {
+    if (ipcSistema) ipcSistema.invoke("system:open-backups");
+});
+
+document.getElementById("importarBancoBtn").addEventListener("click", async () => {
+    if (!ipcSistema) return;
+    try {
+        await ipcSistema.invoke("system:import-database");
+    } catch (error) {
+        mostrarNotificacao(`Erro ao importar banco: ${error.message}`, "error");
     }
 });
 

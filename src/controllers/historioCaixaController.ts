@@ -3,6 +3,7 @@ import { Caixa } from "../models/caixa.js";
 import { Pedido } from "../models/pedido.js";
 import { Cliente } from "../models/cliente.js";
 import { ItemPedido } from "../models/itemPedido.js";
+import { PagamentoPedido } from "../models/pagamentoPedido.js";
 
 
 export const historicoCaixa = async (_req: Request, res: Response) => {
@@ -15,7 +16,8 @@ export const historicoCaixa = async (_req: Request, res: Response) => {
                     where: { caixaId: caixa.id, status: "pago" },
                     include: [
                         { model: Cliente, attributes: ["nome"] },
-                        { model: ItemPedido, as: "itens", attributes: ["descricao", "quantidade"] }
+                        { model: ItemPedido, as: "itens", attributes: ["descricao", "quantidade"] },
+                        { model: PagamentoPedido, as: "pagamentos" }
                     ]
                 });
 
@@ -26,7 +28,13 @@ export const historicoCaixa = async (_req: Request, res: Response) => {
                 };
 
                 pedidos.forEach(p => {
-                    if (p.formaPagamento === "dinheiro") totaisPorPagamento.dinheiro += p.total;
+                    if (p.pagamentos?.length) {
+                        p.pagamentos.forEach(pg => {
+                            if (pg.formaPagamento in totaisPorPagamento) {
+                                totaisPorPagamento[pg.formaPagamento as keyof typeof totaisPorPagamento] += Number(pg.valor);
+                            }
+                        });
+                    } else if (p.formaPagamento === "dinheiro") totaisPorPagamento.dinheiro += p.total;
                     else if (p.formaPagamento === "cartao") totaisPorPagamento.cartao += p.total;
                     else if (p.formaPagamento === "pix") totaisPorPagamento.pix += p.total;
                 });
@@ -43,6 +51,7 @@ export const historicoCaixa = async (_req: Request, res: Response) => {
                         cliente: p.Cliente?.nome,
                         total: p.total,
                         formaPagamento: p.formaPagamento,
+                        pagamentos: p.pagamentos,
                         data: p.data,
                         itens: p.itens?.map(i => ({
                             descricao: i.descricao,

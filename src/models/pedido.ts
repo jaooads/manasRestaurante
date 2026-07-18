@@ -2,6 +2,7 @@ import { DataTypes, Model, InferAttributes, InferCreationAttributes, CreationOpt
 import { sequelize } from "../database/database.js";
 import { ItemPedido } from "./itemPedido.js";
 import { Cliente } from "./cliente.js";
+import { PagamentoPedido } from "./pagamentoPedido.js";
 
 
 export class Pedido extends Model<InferAttributes<Pedido>, InferCreationAttributes<Pedido>> {
@@ -14,6 +15,7 @@ export class Pedido extends Model<InferAttributes<Pedido>, InferCreationAttribut
     declare caixaId: CreationOptional<number>;
     declare Cliente?: Cliente;
     declare itens?: ItemPedido[];
+    declare pagamentos?: PagamentoPedido[];
 
 }
 
@@ -62,3 +64,6 @@ Cliente.hasMany(Pedido, { foreignKey: "clienteId" });
 
 Pedido.hasMany(ItemPedido, { foreignKey: "pedidoId", as: "itens" });
 ItemPedido.belongsTo(Pedido, { foreignKey: "pedidoId" });
+
+Pedido.hasMany(PagamentoPedido, { foreignKey: "pedidoId", as: "pagamentos" });
+PagamentoPedido.belongsTo(Pedido, { foreignKey: "pedidoId" });

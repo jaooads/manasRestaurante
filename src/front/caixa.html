@@ -62,6 +62,7 @@
     <section id="acoesCaixa">
         <button id="abrirCaixaBtn">Abrir Caixa</button>
         <button id="fecharCaixaBtn">Fechar Caixa</button>
+        <button id="abrirConfiguracoesBtn">Configurações do Sistema</button>
         <button id="verVendasBtn">📊 Ver Vendas</button>
     </section>
 
@@ -128,6 +129,37 @@
                 </div>
             </div>
             <button id="fecharModalVendas">Fechar</button>
+        </div>
+    </div>
+
+    <div id="modalConfiguracoes" class="modal" style="display:none;">
+        <div class="modal-conteudo configuracoes-conteudo">
+            <h3>Configurações do Sistema</h3>
+
+            <div class="configuracao-card">
+                <h4>Atualizações</h4>
+                <p>Versão instalada: <strong id="versaoSistema">—</strong></p>
+                <p id="statusAtualizacao">Carregando informações...</p>
+                <div id="progressoAtualizacao" class="barra-progresso" style="display:none;"><div></div></div>
+                <div class="configuracao-acoes">
+                    <button id="verificarAtualizacaoBtn">Verificar atualizações</button>
+                    <button id="instalarAtualizacaoBtn" style="display:none;">Reiniciar e instalar</button>
+                </div>
+            </div>
+
+            <div class="configuracao-card">
+                <h4>Banco de dados e backups</h4>
+                <p>Banco: <code id="caminhoBanco">—</code></p>
+                <p>Backups: <code id="caminhoBackups">—</code></p>
+                <p id="ultimoBackup">Nenhum backup encontrado.</p>
+                <div class="configuracao-acoes">
+                    <button id="criarBackupBtn">Fazer backup agora</button>
+                    <button id="abrirPastaBackupsBtn">Abrir pasta de backups</button>
+                    <button id="importarBancoBtn" class="botao-secundario">Importar banco antigo</button>
+                </div>
+            </div>
+
+            <button id="fecharConfiguracoesBtn">Fechar</button>
         </div>
     </div>
 

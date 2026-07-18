@@ -4,6 +4,137 @@ import { ItemPedido } from "../models/itemPedido.js";
 import { Cliente } from "../models/cliente.js";
 import { Caixa } from "../models/caixa.js";
 import { Produto } from "../models/produto.js";
+import { PagamentoPedido } from "../models/pagamentoPedido.js";
+import { sequelize } from "../database/database.js";
+
+const formasPagamento = ["dinheiro", "pix", "cartao", "nota"] as const;
+const emCentavos = (valor: unknown) => Math.round(Number(valor) * 100);
+
+type AlocacaoItem = { itemId: number; valor: number };
+
+function lerItensPagamento(pagamento: PagamentoPedido): Array<number | AlocacaoItem> {
+    if (!pagamento.itens) return [];
+    try {
+        const itens = JSON.parse(pagamento.itens);
+        return Array.isArray(itens) ? itens : [];
+    } catch {
+        return [];
+    }
+}
+
+export function calcularValoresPagosPorItem(pagamentos: PagamentoPedido[], itens: ItemPedido[]) {
+    const totais = new Map(itens.map(item => [item.id, emCentavos(item.precoUnitario * item.quantidade)]));
+    const pagos = new Map<number, number>();
+
+    [...pagamentos].sort((a, b) => a.id - b.id).forEach(pagamento => {
+        const registros = lerItensPagamento(pagamento);
+        if (!registros.length) return;
+
+        if (typeof registros[0] === "object") {
+            registros.forEach(registro => {
+                if (typeof registro !== "object" || registro === null) return;
+                const itemId = Number(registro.itemId);
+                const totalItem = totais.get(itemId);
+                if (totalItem === undefined) return;
+                const jaPago = pagos.get(itemId) || 0;
+                const atribuido = Math.min(emCentavos(registro.valor), Math.max(0, totalItem - jaPago));
+                pagos.set(itemId, jaPago + Math.max(0, atribuido));
+            });
+            return;
+        }
+
+        // Compatibilidade com pagamentos criados pela versão anterior, que guardava apenas os IDs.
+        const ids = [...new Set(registros.map(Number).filter(Number.isInteger))];
+        let restantePagamento = emCentavos(pagamento.valor);
+        ids.forEach((itemId, indice) => {
+            const totalItem = totais.get(itemId);
+            if (totalItem === undefined || restantePagamento <= 0) return;
+            const jaPago = pagos.get(itemId) || 0;
+            const saldoItem = Math.max(0, totalItem - jaPago);
+            const outrosSaldos = ids.slice(indice).reduce((soma, id) => {
+                const total = totais.get(id) || 0;
+                return soma + Math.max(0, total - (pagos.get(id) || 0));
+            }, 0);
+            const parcela = indice === ids.length - 1
+                ? restantePagamento
+                : Math.round(restantePagamento * (saldoItem / Math.max(1, outrosSaldos)));
+            const atribuido = Math.min(saldoItem, parcela);
+            pagos.set(itemId, jaPago + atribuido);
+            restantePagamento -= atribuido;
+        });
+    });
+
+    return pagos;
+}
+
+export function criarAlocacoes(
+    dados: unknown,
+    valorPagamento: number,
+    itensPedido: ItemPedido[],
+    pagamentos: PagamentoPedido[]
+): { alocacoes: AlocacaoItem[]; erro?: string } {
+    if (!Array.isArray(dados) || dados.length === 0) return { alocacoes: [] };
+
+    const itensPorId = new Map(itensPedido.map(item => [item.id, item]));
+    const pagosPorItem = calcularValoresPagosPorItem(pagamentos, itensPedido);
+    const agrupadas = new Map<number, number>();
+
+    if (dados.every(item => typeof item === "number" || typeof item === "string")) {
+        const ids = [...new Set(dados.map(Number))];
+        if (ids.some(id => !Number.isInteger(id) || !itensPorId.has(id))) {
+            return { alocacoes: [], erro: "Um dos produtos selecionados não pertence a este pedido" };
+        }
+        const saldos = ids.map(itemId => {
+            const item = itensPorId.get(itemId)!;
+            return {
+                itemId,
+                saldo: Math.max(0, emCentavos(item.precoUnitario * item.quantidade) - (pagosPorItem.get(itemId) || 0))
+            };
+        });
+        const saldoSelecionado = saldos.reduce((soma, item) => soma + item.saldo, 0);
+        if (valorPagamento > saldoSelecionado) {
+            return { alocacoes: [], erro: "O valor informado ultrapassa o saldo dos produtos selecionados" };
+        }
+        let restante = valorPagamento;
+        saldos.forEach((item, indice) => {
+            const valor = indice === saldos.length - 1
+                ? restante
+                : Math.min(item.saldo, Math.round(valorPagamento * item.saldo / Math.max(1, saldoSelecionado)));
+            agrupadas.set(item.itemId, valor);
+            restante -= valor;
+        });
+    } else {
+        for (const dado of dados) {
+            if (!dado || typeof dado !== "object") {
+                return { alocacoes: [], erro: "Dados dos produtos selecionados são inválidos" };
+            }
+            const itemId = Number((dado as any).itemId);
+            const valor = emCentavos((dado as any).valor);
+            if (!Number.isInteger(itemId) || !itensPorId.has(itemId) || valor <= 0) {
+                return { alocacoes: [], erro: "Dados dos produtos selecionados são inválidos" };
+            }
+            agrupadas.set(itemId, (agrupadas.get(itemId) || 0) + valor);
+        }
+    }
+
+    const totalAlocado = [...agrupadas.values()].reduce((soma, valor) => soma + valor, 0);
+    if (totalAlocado !== valorPagamento) {
+        return { alocacoes: [], erro: "O valor recebido deve ser igual ao valor atribuído aos produtos" };
+    }
+
+    for (const [itemId, valor] of agrupadas) {
+        const item = itensPorId.get(itemId)!;
+        const totalItem = emCentavos(item.precoUnitario * item.quantidade);
+        const saldoItem = totalItem - (pagosPorItem.get(itemId) || 0);
+        if (valor > saldoItem) {
+            return { alocacoes: [], erro: `${item.descricao} possui apenas R$ ${(saldoItem / 100).toFixed(2)} em aberto` };
+        }
+    }
+
+    return {
+        alocacoes: [...agrupadas].map(([itemId, valor]) => ({ itemId, valor: valor / 100 }))
+    };
+}
 
 export const criarPedido = async (req: Request, res: Response) => {
     try {
@@ -51,6 +182,7 @@ export const criarPedido = async (req: Request, res: Response) => {
             include: [
                 { model: Cliente, attributes: ["nome"] },
                 { model: ItemPedido, as: "itens" },
+                { model: PagamentoPedido, as: "pagamentos" },
             ],
         });
 
@@ -67,6 +199,7 @@ export const listarPedidos = async (_req: Request, res: Response) => {
             include: [
                 { model: Cliente, attributes: ["nome"] },
                 { model: ItemPedido, as: "itens" },
+                { model: PagamentoPedido, as: "pagamentos" },
             ],
             order: [["data", "DESC"]],
         });
@@ -102,16 +235,61 @@ export const atualizarStatusPedido = async (req: Request, res: Response) => {
 export const registrarPagamento = async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
-        const { formaPagamento } = req.body;
-
-        const pedido = await Pedido.findByPk(id);
+        const { formaPagamento, valor, descricao, itens } = req.body;
+        const pedido = await Pedido.findByPk(id, {
+            include: [
+                { model: PagamentoPedido, as: "pagamentos" },
+                { model: ItemPedido, as: "itens" }
+            ]
+        });
         if (!pedido) return res.status(404).json({ msg: "Pedido não encontrado" });
+        if (!formasPagamento.includes(formaPagamento)) {
+            return res.status(400).json({ msg: "Forma de pagamento inválida" });
+        }
 
-        pedido.status = "pago";
-        pedido.formaPagamento = formaPagamento;
-        await pedido.save();
+        const total = emCentavos(pedido.total);
+        const jaPago = (pedido.pagamentos || []).reduce((soma, p) => soma + emCentavos(p.valor), 0);
+        const saldo = total - jaPago;
+        const recebido = valor === undefined ? saldo : emCentavos(valor);
+        if (!Number.isFinite(recebido) || recebido <= 0) {
+            return res.status(400).json({ msg: "Informe um valor de pagamento válido" });
+        }
+        if (recebido > saldo) {
+            return res.status(400).json({ msg: `O pagamento excede o saldo de R$ ${(saldo / 100).toFixed(2)}` });
+        }
 
-        return res.json({ msg: "Pagamento registrado com sucesso" });
+        const resultadoAlocacao = criarAlocacoes(
+            itens,
+            recebido,
+            pedido.itens || [],
+            pedido.pagamentos || []
+        );
+        if (resultadoAlocacao.erro) {
+            return res.status(400).json({ msg: resultadoAlocacao.erro });
+        }
+
+        await sequelize.transaction(async transaction => {
+            await PagamentoPedido.create({
+                pedidoId: pedido.id,
+                valor: recebido / 100,
+                formaPagamento,
+                descricao: descricao ? String(descricao).slice(0, 120) : null,
+                itens: resultadoAlocacao.alocacoes.length ? JSON.stringify(resultadoAlocacao.alocacoes) : null
+            }, { transaction });
+            const quitado = jaPago + recebido === total;
+            await pedido.update({
+                status: quitado ? "pago" : pedido.status,
+                formaPagamento: quitado && jaPago === 0 ? formaPagamento : null
+            }, { transaction });
+        });
+
+        const saldoRestante = saldo - recebido;
+        return res.json({
+            msg: saldoRestante === 0 ? "Conta paga com sucesso" : "Pagamento parcial registrado",
+            valorPago: recebido / 100,
+            saldoRestante: saldoRestante / 100,
+            quitado: saldoRestante === 0
+        });
     } catch (error) {
         console.error(error);
         return res.status(500).json({ msg: "Erro ao registrar pagamento" });
@@ -199,13 +377,28 @@ export const buscarPedidoPorId = async (req: Request, res: Response) => {
         const pedido = await Pedido.findByPk(id, {
             include: [
                 { model: ItemPedido, as: "itens" },
-                { model: Cliente, attributes: ["nome"] }
+                { model: Cliente, attributes: ["nome"] },
+                { model: PagamentoPedido, as: "pagamentos" }
             ]
         });
 
         if (!pedido) return res.status(404).json({ msg: "Pedido não encontrado" });
 
-        return res.json(pedido);
+        const pedidoJson = pedido.toJSON() as any;
+        const valoresPagos = calcularValoresPagosPorItem(pedido.pagamentos || [], pedido.itens || []);
+        pedidoJson.itens = (pedido.itens || []).map(item => {
+            const itemJson = item.toJSON() as any;
+            const valorTotal = emCentavos(item.precoUnitario * item.quantidade);
+            const valorPago = Math.min(valorTotal, valoresPagos.get(item.id) || 0);
+            return {
+                ...itemJson,
+                valorTotal: valorTotal / 100,
+                valorPago: valorPago / 100,
+                saldoPagamento: (valorTotal - valorPago) / 100
+            };
+        });
+
+        return res.json(pedidoJson);
     } catch (error) {
         console.error(error);
         return res.status(500).json({ msg: "Erro ao buscar pedido" });
