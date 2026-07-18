@@ -1,19 +1,72 @@
 name: Publicar atualização
 
+run-name: >-
+  ${{ github.event_name == 'workflow_dispatch'
+      && format('Publicar v{0} da branch {1}', inputs.version, inputs.branch)
+      || format('Publicar {0} da branch main', github.ref_name) }}
+
 on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: "Branch que será compilada"
+        required: true
+        default: "main"
+        type: string
+      version:
+        description: "Versão do package.json (ex.: 1.1.1)"
+        required: true
+        default: "1.1.1"
+        type: string
 
 permissions:
   contents: write
 
+env:
+  RELEASE_BRANCH: ${{ github.event_name == 'workflow_dispatch' && inputs.branch || 'main' }}
+  RELEASE_VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
+
+concurrency:
+  group: release-${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
+  cancel-in-progress: false
+
 jobs:
   publicar-windows:
+    name: Gerar instalador Windows
     runs-on: windows-latest
+
     steps:
       - name: Baixar código
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.branch || github.ref }}
+          fetch-depth: 0
+
+      - name: Validar branch e versão
+        shell: pwsh
+        run: |
+          $versaoSolicitada = $env:RELEASE_VERSION.TrimStart('v')
+          $versaoProjeto = node -p "require('./package.json').version"
+
+          if ($versaoSolicitada -ne $versaoProjeto) {
+            throw "A versão solicitada ($versaoSolicitada) é diferente do package.json ($versaoProjeto)."
+          }
+
+          if ($env:GITHUB_EVENT_NAME -eq 'push') {
+            git fetch origin $env:RELEASE_BRANCH
+            git merge-base --is-ancestor HEAD "origin/$env:RELEASE_BRANCH"
+            if ($LASTEXITCODE -ne 0) {
+              throw "A tag não pertence à branch $env:RELEASE_BRANCH."
+            }
+          }
+
+          "### Publicação" >> $env:GITHUB_STEP_SUMMARY
+          "- Branch: ``$env:RELEASE_BRANCH``" >> $env:GITHUB_STEP_SUMMARY
+          "- Versão: ``$versaoProjeto``" >> $env:GITHUB_STEP_SUMMARY
+          "- Instalador: ``ManasRestaurante Setup $versaoProjeto.exe``" >> $env:GITHUB_STEP_SUMMARY
 
       - name: Configurar Node.js
         uses: actions/setup-node@v4

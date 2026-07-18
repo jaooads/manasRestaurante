@@ -187,10 +187,15 @@ async function startServer() {
 }
 
 function createWindow() {
+  const iconPath = app.isPackaged
+    ? path.join(app.getAppPath(), "assets", "icon.png")
+    : path.join(__dirname, "../assets/icon.png");
+
   mainWindow = new BrowserWindow({
     width: 1024,
     height: 768,
     show: false,
+    icon: iconPath,
     webPreferences: {
       nodeIntegration: true,
       contextIsolation: false,
@@ -220,6 +225,7 @@ function createWindow() {
 
 app.whenReady().then(async () => {
   try {
+    app.setAppUserModelId("com.manasrestaurante.app");
     prepararArmazenamento();
     await startServer();
     configurarComunicacaoSistema();
