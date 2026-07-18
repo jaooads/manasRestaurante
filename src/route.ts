@@ -4,6 +4,7 @@ import * as CaixaController from "./controllers/caixaController.js";
 import * as ProdutoController from "./controllers/produtoController.js";
 import * as historicoCaixaController from "./controllers/historioCaixaController.js";
 import * as relatorioController from "./controllers/relatorioController.js";
+import * as faturamentoController from "./controllers/faturamentoController.js";
 const router = Router();
 
 // --------- PEDIDOS ---------
@@ -34,6 +35,9 @@ router.get("/caixa/historico", historicoCaixaController.historicoCaixa);
 
 router.post("/relatorios/gerar", relatorioController.gerarRelatorio);
 router.get("/relatorios", relatorioController.listarRelatorios);
+
+// --------- FATURAMENTO ---------
+router.get("/faturamento", faturamentoController.obterFaturamento);
 
 
 export default router;

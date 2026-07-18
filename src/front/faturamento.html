@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Faturamento - Manas Restaurante</title>
+    <link rel="icon" type="image/png" href="../../assets/icon.png">
+    <link rel="stylesheet" href="faturamento.css">
+</head>
+
+<body>
+    <header class="topo">
+        <div>
+            <span class="topo-subtitulo">Manas Restaurante</span>
+            <h1>Faturamento</h1>
+            <p>Controle de vendas, recebimentos e valores em aberto.</p>
+        </div>
+        <div class="topo-acoes">
+            <button id="voltarCaixaBtn" class="botao-secundario">Voltar ao Caixa</button>
+            <button id="imprimirBtn" class="botao-secundario">Imprimir</button>
+            <button id="exportarBtn">Exportar CSV</button>
+        </div>
+    </header>
+
+    <main>
+        <section class="painel filtros-painel">
+            <div class="secao-titulo">
+                <div>
+                    <h2>Filtros</h2>
+                    <p>Combine os campos para analisar apenas o que precisa.</p>
+                </div>
+                <div class="atalhos-periodo">
+                    <button type="button" data-periodo="hoje">Hoje</button>
+                    <button type="button" data-periodo="7dias">7 dias</button>
+                    <button type="button" data-periodo="mes" class="ativo">Este mês</button>
+                    <button type="button" data-periodo="30dias">30 dias</button>
+                    <button type="button" data-periodo="todos">Todo o período</button>
+                </div>
+            </div>
+
+            <form id="filtrosForm" class="filtros-grid">
+                <label>Data inicial
+                    <input type="date" id="dataInicio">
+                </label>
+                <label>Data final
+                    <input type="date" id="dataFim">
+                </label>
+                <label>Cliente
+                    <input type="search" id="clienteFiltro" placeholder="Nome do cliente">
+                </label>
+                <label>Produto
+                    <select id="produtoFiltro">
+                        <option value="">Todos os produtos</option>
+                    </select>
+                </label>
+                <label>Forma de pagamento
+                    <select id="formaPagamentoFiltro">
+                        <option value="todos">Todas</option>
+                        <option value="dinheiro">Dinheiro</option>
+                        <option value="pix">PIX</option>
+                        <option value="cartao">Cartão</option>
+                        <option value="nota">Nota</option>
+                    </select>
+                </label>
+                <label>Status do pedido
+                    <select id="statusFiltro">
+                        <option value="todos">Todos</option>
+                        <option value="pago">Pago</option>
+                        <option value="concluido">Concluído</option>
+                        <option value="em_preparo">Em preparo</option>
+                    </select>
+                </label>
+                <div class="filtros-acoes">
+                    <button type="button" id="limparFiltrosBtn" class="botao-secundario">Limpar</button>
+                    <button type="submit">Aplicar filtros</button>
+                </div>
+            </form>
+        </section>
+
+        <div id="mensagemFaturamento" class="mensagem">Carregando faturamento...</div>
+
+        <section id="conteudoFaturamento" hidden>
+            <div class="resumo-grid">
+                <article class="indicador indicador-azul">
+                    <span>Valor dos pedidos</span>
+                    <strong id="valorPedidos">R$ 0,00</strong>
+                    <small>Total dos pedidos encontrados</small>
+                </article>
+                <article class="indicador indicador-verde">
+                    <span>Recebido</span>
+                    <strong id="valorRecebido">R$ 0,00</strong>
+                    <small id="percentualRecebido">0% do valor dos pedidos</small>
+                </article>
+                <article class="indicador indicador-laranja">
+                    <span>Em aberto</span>
+                    <strong id="valorEmAberto">R$ 0,00</strong>
+                    <small>Saldo ainda não recebido</small>
+                </article>
+                <article class="indicador">
+                    <span>Pedidos</span>
+                    <strong id="quantidadePedidos">0</strong>
+                    <small id="quantidadeItens">0 itens vendidos</small>
+                </article>
+                <article class="indicador">
+                    <span>Ticket médio</span>
+                    <strong id="ticketMedio">R$ 0,00</strong>
+                    <small>Média por pedido</small>
+                </article>
+            </div>
+
+            <div class="duas-colunas">
+                <section class="painel">
+                    <div class="secao-titulo">
+                        <div><h2>Recebimentos por forma</h2><p>Valores que realmente entraram.</p></div>
+                    </div>
+                    <div id="formasPagamentoGrafico" class="barras-lista"></div>
+                </section>
+
+                <section class="painel">
+                    <div class="secao-titulo">
+                        <div><h2>Status dos pedidos</h2><p>Distribuição dos pedidos filtrados.</p></div>
+                    </div>
+                    <div id="statusPedidos" class="status-grid"></div>
+                </section>
+            </div>
+
+            <section class="painel">
+                <div class="secao-titulo">
+                    <div><h2>Evolução diária</h2><p>Pedidos, recebimentos e saldo por dia.</p></div>
+                </div>
+                <div id="graficoDiario" class="grafico-diario"></div>
+                <div class="tabela-container">
+                    <table>
+                        <thead><tr><th>Data</th><th>Pedidos</th><th>Valor dos pedidos</th><th>Recebido</th><th>Em aberto</th></tr></thead>
+                        <tbody id="tabelaDias"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <div class="duas-colunas colunas-tabelas">
+                <section class="painel">
+                    <div class="secao-titulo"><div><h2>Produtos</h2><p>Itens com maior valor vendido.</p></div></div>
+                    <div class="tabela-container tabela-compacta">
+                        <table>
+                            <thead><tr><th>Produto</th><th>Qtd.</th><th>Pedidos</th><th>Valor</th></tr></thead>
+                            <tbody id="tabelaProdutos"></tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <section class="painel">
+                    <div class="secao-titulo"><div><h2>Clientes</h2><p>Clientes com maior movimentação.</p></div></div>
+                    <div class="tabela-container tabela-compacta">
+                        <table>
+                            <thead><tr><th>Cliente</th><th>Pedidos</th><th>Valor</th><th>Recebido</th></tr></thead>
+                            <tbody id="tabelaClientes"></tbody>
+                        </table>
+                    </div>
+                </section>
+            </div>
+
+            <section class="painel">
+                <div class="secao-titulo">
+                    <div><h2>Pedidos detalhados</h2><p id="totalDetalhes">0 pedidos encontrados.</p></div>
+                    <input type="search" id="buscaTabela" class="busca-tabela" placeholder="Buscar nesta tabela">
+                </div>
+                <div class="tabela-container">
+                    <table class="tabela-pedidos">
+                        <thead>
+                            <tr><th>Pedido</th><th>Data</th><th>Cliente</th><th>Status</th><th>Total</th><th>Recebido</th><th>Saldo</th><th>Pagamento</th><th>Detalhes</th></tr>
+                        </thead>
+                        <tbody id="tabelaPedidos"></tbody>
+                    </table>
+                </div>
+            </section>
+        </section>
+    </main>
+
+    <script src="faturamento.js"></script>
+</body>
+</html>

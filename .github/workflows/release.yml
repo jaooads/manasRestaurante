@@ -17,9 +17,9 @@ on:
         default: "main"
         type: string
       version:
-        description: "Versão do package.json (ex.: 1.1.1)"
+        description: "Versão do package.json (ex.: 1.1.2)"
         required: true
-        default: "1.1.1"
+        default: "1.1.2"
         type: string
 
 permissions:

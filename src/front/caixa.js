@@ -203,6 +203,10 @@ document.getElementById("voltarPedidos").addEventListener("click", () => {
     window.location.href = "index.html";
 });
 
+document.getElementById("irFaturamentoBtn").addEventListener("click", () => {
+    window.location.href = "faturamento.html";
+});
+
 // Modal de vendas
 const modalVendas = document.getElementById("modalVendas");
 const verVendasBtn = document.getElementById("verVendasBtn");
