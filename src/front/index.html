@@ -30,6 +30,25 @@
 
         <div id="pedidoItensList"></div>
 
+        <div class="pedidos-barra">
+            <div>
+                <h2>Pedidos de hoje</h2>
+                <small id="resultadoBuscaPedidos">Carregando pedidos...</small>
+            </div>
+            <div class="busca-pedidos">
+                <button type="button" id="abrirBuscaPedidosBtn" class="botao-lupa" aria-label="Buscar pedido pelo nome" title="Buscar pedido pelo nome">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="11" cy="11" r="7"></circle>
+                        <path d="m20 20-4-4"></path>
+                    </svg>
+                </button>
+                <div id="campoBuscaPedidos" class="campo-busca-pedidos" hidden>
+                    <input type="search" id="buscaPedidoNome" placeholder="Buscar cliente nos pedidos de hoje" autocomplete="off">
+                    <button type="button" id="limparBuscaPedidosBtn" class="limpar-busca" aria-label="Limpar busca" title="Limpar busca">×</button>
+                </div>
+            </div>
+        </div>
+
         <table id="pedidosTable">
             <thead>
                 <tr>
@@ -37,10 +56,11 @@
                     <th>Cliente</th>
                     <th>Itens</th>
                     <th>Total</th>
-                    <th>Status</th>
+                    <th>Situação</th>
+                    <th>Caixa</th>
                     <th>Data/Hora</th>
                     <th>Forma Pagamento</th>
-                    <th>Receber</th>
+                    <th>Ação</th>
                     <th>Editar Pedido</th>
 
                 </tr>

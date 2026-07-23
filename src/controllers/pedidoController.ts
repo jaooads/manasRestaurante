@@ -299,15 +299,59 @@ export const registrarPagamento = async (req: Request, res: Response) => {
 export const atualizarFormaPagamento = async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
-        const { formaPagamento } = req.body;
+        const { formaPagamento, pagamentoId } = req.body;
 
-        const pedido = await Pedido.findByPk(id);
+        if (!formasPagamento.includes(formaPagamento)) {
+            return res.status(400).json({ msg: "Forma de pagamento inválida" });
+        }
+
+        const pedido = await Pedido.findByPk(id, {
+            include: [{ model: PagamentoPedido, as: "pagamentos" }]
+        });
         if (!pedido) return res.status(404).json({ msg: "Pedido não encontrado" });
 
-        pedido.formaPagamento = formaPagamento;
-        await pedido.save();
+        const pagamentos = pedido.pagamentos || [];
+        let pagamento: PagamentoPedido | undefined;
 
-        return res.json({ msg: "Forma de pagamento atualizada com sucesso" });
+        if (pagamentoId !== undefined && pagamentoId !== null && pagamentoId !== "") {
+            const idNumerico = Number(pagamentoId);
+            if (!Number.isInteger(idNumerico)) {
+                return res.status(400).json({ msg: "Pagamento inválido" });
+            }
+            pagamento = pagamentos.find(registro => registro.id === idNumerico);
+            if (!pagamento) {
+                return res.status(404).json({ msg: "Pagamento não encontrado neste pedido" });
+            }
+        } else if (pagamentos.length === 1) {
+            pagamento = pagamentos[0];
+        } else if (pagamentos.length > 1) {
+            return res.status(400).json({ msg: "Selecione qual pagamento deseja alterar" });
+        }
+
+        await sequelize.transaction(async transaction => {
+            if (pagamento) {
+                await pagamento.update({ formaPagamento }, { transaction });
+
+                const formasAtualizadas = new Set(
+                    pagamentos.map(registro => registro.id === pagamento!.id
+                        ? formaPagamento
+                        : registro.formaPagamento)
+                );
+                await pedido.update({
+                    formaPagamento: formasAtualizadas.size === 1 ? formaPagamento : null
+                }, { transaction });
+            } else {
+                // Compatibilidade com pedidos antigos, criados antes dos pagamentos detalhados.
+                await pedido.update({ formaPagamento }, { transaction });
+            }
+        });
+
+        return res.json({
+            msg: "Forma de pagamento atualizada com sucesso",
+            pedidoId: pedido.id,
+            pagamentoId: pagamento?.id || null,
+            formaPagamento
+        });
     } catch (error) {
         console.error(error);
         return res.status(500).json({ msg: "Erro ao atualizar forma de pagamento" });

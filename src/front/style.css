@@ -40,6 +40,64 @@ form button {
     font-weight: bold;
 }
 
+[hidden] { display: none !important; }
+
+.pedidos-barra {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin: 12px 0;
+}
+
+.pedidos-barra h2 { margin: 0 0 4px; color: #1f2937; }
+.pedidos-barra small { color: #64748b; }
+.busca-pedidos { display: flex; align-items: center; gap: 8px; }
+
+.botao-lupa {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    padding: 10px;
+    border-radius: 50%;
+}
+
+.botao-lupa svg {
+    width: 22px;
+    height: 22px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+}
+
+.botao-lupa.ativo { background: #1e40af; }
+.campo-busca-pedidos { position: relative; width: min(340px, 55vw); }
+.campo-busca-pedidos input {
+    width: 100%;
+    height: 44px;
+    padding: 10px 42px 10px 13px;
+    border: 2px solid #2563eb;
+    border-radius: 9px;
+    font-size: 16px;
+    outline: none;
+}
+.campo-busca-pedidos input:focus { box-shadow: 0 0 0 3px rgba(37, 99, 235, .18); }
+.limpar-busca {
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+    padding: 0;
+    background: transparent;
+    color: #64748b;
+    font-size: 23px;
+}
+.limpar-busca:hover { background: #e2e8f0; color: #1f2937; }
+.nenhum-pedido { padding: 30px; color: #64748b; font-weight: bold; }
+
 table {
     width: 100%;
     border-collapse: collapse;
@@ -77,6 +135,25 @@ tr:nth-child(even) {
     color: #3b82f6;
     font-weight: bold;
 }
+
+.status-pill {
+    display: inline-block;
+    padding: 5px 9px;
+    border-radius: 999px;
+    background: #eef2ff;
+    white-space: nowrap;
+}
+
+.saldo-pendente {
+    display: block;
+    margin-top: 5px;
+    color: #dc2626;
+    font-weight: bold;
+}
+
+.caixa-lancado { color: #15803d; font-weight: bold; }
+.caixa-pendente { color: #c2410c; font-weight: bold; }
+.caixa-aguardando { color: #64748b; font-size: 12px; }
 
 .modal-pagamento {
     position: fixed;
@@ -276,7 +353,31 @@ header {
 .produtos-divisao label:hover { background: #f1f5f9; }
 .pagamentos-registrados { padding-left: 20px; }
 
+.modal-edicao-pagamento {
+    width: min(680px, 92vw);
+    max-height: 90vh;
+    overflow-y: auto;
+    text-align: left;
+}
+
+.ajuda-edicao-pagamento { color: #64748b; text-align: center; }
+.lista-edicao-pagamentos { display: grid; gap: 10px; margin: 18px 0; }
+.edicao-pagamento-item {
+    display: grid;
+    grid-template-columns: minmax(180px, 1fr) 150px 100px;
+    align-items: center;
+    gap: 10px;
+    padding: 12px;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+}
+.edicao-pagamento-item small { display: block; color: #64748b; margin-top: 4px; }
+.edicao-pagamento-item select { padding: 9px; border: 1px solid #cbd5e1; border-radius: 7px; }
+.edicao-pagamento-item button { min-width: 100px; width: 100px; }
+
 @media (max-width: 600px) {
     .resumo-divisao { grid-template-columns: 1fr; }
     .campos-pagamento { flex-direction: column; align-items: stretch; }
+    .edicao-pagamento-item { grid-template-columns: 1fr; }
+    .edicao-pagamento-item button { width: 100%; max-width: none; }
 }

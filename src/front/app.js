@@ -6,6 +6,7 @@ const pedidoItensList = document.getElementById("pedidoItensList");
 
 let produtos = [];
 let pedidoItens = [];
+let pedidosHojeCache = [];
 
 
 function mostrarNotificacao(msg, tipo = "success") {
@@ -181,6 +182,109 @@ window.abrirModalEditar = async function (pedidoId) {
     };
 };
 
+function normalizarBusca(valor) {
+    return String(valor || "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLocaleLowerCase("pt-BR")
+        .trim();
+}
+
+function renderizarPedidos(pedidos, buscaAtiva = false) {
+    if (!pedidos.length) {
+        pedidosTableBody.innerHTML = `<tr><td colspan="10" class="nenhum-pedido">${buscaAtiva
+            ? "Nenhum pedido encontrado com esse nome."
+            : "Nenhum pedido criado hoje."}</td></tr>`;
+        return;
+    }
+
+    pedidosTableBody.innerHTML = pedidos.map(p => {
+            const itens = p.itens || [];
+            const pagamentos = p.pagamentos || [];
+            const pago = pagamentos.reduce((soma, pg) => soma + Number(pg.valor), 0);
+            const saldo = Math.max(0, (centavos(p.total) - centavos(pago)) / 100);
+            const formas = pagamentos.length
+                ? [...new Set(pagamentos.map(pg => pg.formaPagamento.toUpperCase()))].join(" + ")
+                : (p.formaPagamento && p.formaPagamento.trim() !== "" ? p.formaPagamento.trim().toUpperCase() : "-");
+            return `
+                <tr>
+                    <td>${p.id}</td>
+                    <td>${escaparHtml(p.Cliente?.nome || "-")}</td>
+                    <td>${itens.map(i => escaparHtml(i.descricao) + " x" + i.quantidade).join(", ")}</td>
+                    <td>R$ ${p.total.toFixed(2)}</td>
+                    <td>
+                        <span class="status-pill status-${p.status}">${nomesStatus[p.status] || p.status}</span>
+                        ${pago > 0 && saldo > 0 ? `<small class="saldo-pendente">Falta ${moeda(saldo)}</small>` : ""}
+                    </td>
+                    <td>${p.caixaId
+                        ? `<span class="caixa-lancado">Lançado<br><small>Caixa #${p.caixaId}</small></span>`
+                        : p.status === "pago"
+                            ? `<span class="caixa-pendente">Pendente</span>`
+                            : `<span class="caixa-aguardando">Aguardando pagamento</span>`}
+                    <td>${new Date(p.data).toLocaleString()}</td>
+                    <td>${formas}</td>
+                    <td>
+                        ${p.status === "em_preparo"
+                            ? `<button onclick="mudarStatus(${p.id}, '${p.status}')">Concluir preparo</button>`
+                            : p.status === "pago"
+                                ? `<button class="btn-pagamento" onclick="abrirEdicaoPagamento(${p.id})">Editar pagamento</button>`
+                                : `<button onclick="abrirDivisaoPagamento(${p.id})">Receber / Dividir</button>`}
+                    </td>
+                    <td>
+                        <button class="editar-btn" data-id="${p.id}" onclick="abrirModalEditar(${p.id})">Editar</button>
+                    </td>
+                </tr>
+            `;
+        }).join("");
+}
+
+function aplicarBuscaPedidos() {
+    const campo = document.getElementById("buscaPedidoNome");
+    const termo = normalizarBusca(campo.value);
+    const pedidosFiltrados = termo
+        ? pedidosHojeCache.filter(pedido => normalizarBusca(pedido.Cliente?.nome).includes(termo))
+        : pedidosHojeCache;
+
+    renderizarPedidos(pedidosFiltrados, Boolean(termo));
+    const resultado = document.getElementById("resultadoBuscaPedidos");
+    if (termo) {
+        resultado.textContent = pedidosFiltrados.length === 1
+            ? "1 pedido encontrado hoje com esse nome."
+            : `${pedidosFiltrados.length} pedidos encontrados hoje com esse nome.`;
+    } else {
+        resultado.textContent = pedidosHojeCache.length === 1
+            ? "1 pedido criado hoje."
+            : `${pedidosHojeCache.length} pedidos criados hoje.`;
+    }
+}
+
+function configurarBuscaPedidos() {
+    const botaoAbrir = document.getElementById("abrirBuscaPedidosBtn");
+    const container = document.getElementById("campoBuscaPedidos");
+    const campo = document.getElementById("buscaPedidoNome");
+    const botaoLimpar = document.getElementById("limparBuscaPedidosBtn");
+
+    botaoAbrir.addEventListener("click", () => {
+        container.hidden = !container.hidden;
+        botaoAbrir.classList.toggle("ativo", !container.hidden);
+        if (!container.hidden) campo.focus();
+    });
+    campo.addEventListener("input", aplicarBuscaPedidos);
+    campo.addEventListener("keydown", event => {
+        if (event.key !== "Escape") return;
+        campo.value = "";
+        aplicarBuscaPedidos();
+        container.hidden = true;
+        botaoAbrir.classList.remove("ativo");
+        botaoAbrir.focus();
+    });
+    botaoLimpar.addEventListener("click", () => {
+        campo.value = "";
+        aplicarBuscaPedidos();
+        campo.focus();
+    });
+}
+
 // Carregar pedidos
 async function carregarPedidos() {
     try {
@@ -192,45 +296,14 @@ async function carregarPedidos() {
             return;
         }
 
-        // Filtrar apenas pedidos do dia atual
         const hoje = new Date();
-        const pedidosHoje = pedidos.filter(p => {
+        pedidosHojeCache = pedidos.filter(p => {
             const dataPedido = new Date(p.data);
             return dataPedido.getDate() === hoje.getDate() &&
                 dataPedido.getMonth() === hoje.getMonth() &&
                 dataPedido.getFullYear() === hoje.getFullYear();
         });
-
-        pedidosTableBody.innerHTML = pedidosHoje.map(p => {
-            const itens = p.itens || [];
-            const pagamentos = p.pagamentos || [];
-            const pago = pagamentos.reduce((soma, pg) => soma + Number(pg.valor), 0);
-            const saldo = Math.max(0, (centavos(p.total) - centavos(pago)) / 100);
-            const formas = pagamentos.length
-                ? [...new Set(pagamentos.map(pg => pg.formaPagamento.toUpperCase()))].join(" + ")
-                : (p.formaPagamento && p.formaPagamento.trim() !== "" ? p.formaPagamento.trim().toUpperCase() : "-");
-            return `
-                <tr>
-                    <td>${p.id}</td>
-                    <td>${p.Cliente.nome}</td>
-                    <td>${itens.map(i => i.descricao + " x" + i.quantidade).join(", ")}</td>
-                    <td>R$ ${p.total.toFixed(2)}</td>
-                    <td>${p.status}${pago > 0 && saldo > 0 ? ` (falta ${moeda(saldo)})` : ""}</td>
-                    <td>${new Date(p.data).toLocaleString()}</td>
-                    <td>${formas}</td>
-                    <td>
-                        ${p.status === "em_preparo"
-                            ? `<button onclick="mudarStatus(${p.id}, '${p.status}')">Concluir preparo</button>`
-                            : p.status === "pago"
-                                ? "Quitado"
-                                : `<button onclick="abrirDivisaoPagamento(${p.id})">Receber / Dividir</button>`}
-                    </td>
-                    <td>
-                        <button class="editar-btn" data-id="${p.id}" onclick="abrirModalEditar(${p.id})">Editar</button>
-                    </td>
-                </tr>
-            `;
-        }).join("");
+        aplicarBuscaPedidos();
     } catch (err) {
         console.error("Erro ao carregar pedidos:", err);
     }
@@ -239,6 +312,7 @@ async function carregarPedidos() {
 
 // Inicialização
 window.addEventListener("DOMContentLoaded", () => {
+    configurarBuscaPedidos();
     carregarProdutos();
     carregarPedidos();
 });
@@ -269,6 +343,86 @@ async function mudarStatus(pedidoId, statusAtual) {
 
 const moeda = valor => Number(valor || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const centavos = valor => Math.round(Number(valor || 0) * 100);
+const nomesStatus = { em_preparo: "Em preparo", concluido: "Concluído", pago: "Finalizado / pago" };
+const nomesFormaPagamento = { dinheiro: "Dinheiro", pix: "PIX", cartao: "Cartão", nota: "Nota" };
+
+function escaparHtml(valor) {
+    return String(valor ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+}
+
+function opcoesFormaPagamento(selecionada) {
+    return Object.entries(nomesFormaPagamento).map(([valor, nome]) =>
+        `<option value="${valor}" ${valor === selecionada ? "selected" : ""}>${nome}</option>`
+    ).join("");
+}
+
+window.abrirEdicaoPagamento = async function (pedidoId) {
+    const resposta = await fetch(`http://localhost:3000/api/pedidos/${pedidoId}`);
+    const pedido = await resposta.json();
+    if (!resposta.ok) return mostrarNotificacao(pedido.msg || "Erro ao abrir pagamento", "error");
+
+    document.getElementById("modalEdicaoPagamento")?.remove();
+    const pagamentos = pedido.pagamentos || [];
+    const modal = document.createElement("div");
+    modal.id = "modalEdicaoPagamento";
+    modal.className = "modal-pagamento";
+    modal.innerHTML = `
+        <div class="modal-conteudo modal-edicao-pagamento">
+            <h3>Editar pagamento do pedido #${pedido.id}</h3>
+            <p class="ajuda-edicao-pagamento">Corrija somente a forma de pagamento. Os valores recebidos não serão alterados.</p>
+            <div class="lista-edicao-pagamentos">
+                ${pagamentos.length ? pagamentos.map((pagamento, indice) => `
+                    <div class="edicao-pagamento-item">
+                        <div>
+                            <strong>${escaparHtml(pagamento.descricao || `Pagamento ${indice + 1}`)}</strong>
+                            <small>${moeda(pagamento.valor)}</small>
+                        </div>
+                        <select class="forma-pagamento-edicao" data-pagamento-id="${pagamento.id}">
+                            ${opcoesFormaPagamento(pagamento.formaPagamento)}
+                        </select>
+                        <button type="button" class="salvar-forma-pagamento">Salvar</button>
+                    </div>
+                `).join("") : `
+                    <div class="edicao-pagamento-item">
+                        <div><strong>Pagamento integral</strong><small>${moeda(pedido.total)}</small></div>
+                        <select class="forma-pagamento-edicao">${opcoesFormaPagamento(pedido.formaPagamento || "dinheiro")}</select>
+                        <button type="button" class="salvar-forma-pagamento">Salvar</button>
+                    </div>
+                `}
+            </div>
+            <div class="modal-botoes">
+                <button type="button" id="fecharEdicaoPagamentoBtn">Fechar</button>
+            </div>
+        </div>`;
+    document.body.appendChild(modal);
+
+    modal.querySelector("#fecharEdicaoPagamentoBtn").onclick = () => modal.remove();
+    modal.querySelectorAll(".salvar-forma-pagamento").forEach(botao => {
+        botao.addEventListener("click", async () => {
+            const linha = botao.closest(".edicao-pagamento-item");
+            const campo = linha.querySelector(".forma-pagamento-edicao");
+            botao.disabled = true;
+            const respostaSalvar = await fetch(`http://localhost:3000/api/pedido/${pedidoId}/forma-pagamento`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    formaPagamento: campo.value,
+                    pagamentoId: campo.dataset.pagamentoId ? Number(campo.dataset.pagamentoId) : null
+                })
+            });
+            const resultado = await respostaSalvar.json();
+            botao.disabled = false;
+            if (!respostaSalvar.ok) return mostrarNotificacao(resultado.msg || "Erro ao atualizar pagamento", "error");
+            mostrarNotificacao(resultado.msg);
+            await carregarPedidos();
+        });
+    });
+};
 
 window.abrirDivisaoPagamento = async function (pedidoId) {
     const resposta = await fetch(`http://localhost:3000/api/pedidos/${pedidoId}`);
