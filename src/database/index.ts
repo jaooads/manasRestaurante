@@ -42,6 +42,53 @@ async function recuperarSincronizacaoInterrompida() {
     }
 }
 
+async function corrigirVinculosHistoricosDoCaixa() {
+    // Pagamentos antigos não tinham caixaId. O horário do recebimento determina
+    // corretamente a qual sessão de caixa a movimentação pertence.
+    await sequelize.query(`
+        UPDATE pagamentos_pedido
+        SET caixaId = (
+            SELECT caixas.id
+            FROM caixas
+            WHERE pagamentos_pedido.data >= caixas.dataAbertura
+              AND (
+                  caixas.dataFechamento IS NULL
+                  OR pagamentos_pedido.data <= caixas.dataFechamento
+              )
+            ORDER BY caixas.dataAbertura DESC
+            LIMIT 1
+        )
+        WHERE caixaId IS NULL
+    `);
+
+    // Corrige fechamentos afetados pela regra antiga, que somava pedidos pagos
+    // fora do período. Pedidos realmente antigos, sem pagamentos detalhados,
+    // continuam sendo contabilizados pelo vínculo legado no próprio pedido.
+    await sequelize.query(`
+        UPDATE caixas
+        SET totalVendido = ROUND(
+            COALESCE((
+                SELECT SUM(CAST(pagamentos_pedido.valor AS REAL))
+                FROM pagamentos_pedido
+                WHERE pagamentos_pedido.caixaId = caixas.id
+            ), 0) +
+            COALESCE((
+                SELECT SUM(pedidos.total)
+                FROM pedidos
+                WHERE pedidos.caixaId = caixas.id
+                  AND pedidos.status = 'pago'
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM pagamentos_pedido
+                      WHERE pagamentos_pedido.pedidoId = pedidos.id
+                  )
+            ), 0),
+            2
+        )
+        WHERE caixas.status = 'fechado'
+    `);
+}
+
 export const connectDB = async () => {
     try {
         const bancoExistente = existsSync(databasePath) && statSync(databasePath).size > 0;
@@ -63,6 +110,7 @@ export const connectDB = async () => {
         } finally {
             await sequelize.query("PRAGMA foreign_keys = ON");
         }
+        await corrigirVinculosHistoricosDoCaixa();
         const [violacoes] = await sequelize.query("PRAGMA foreign_key_check");
         if (Array.isArray(violacoes) && violacoes.length > 0) {
             throw new Error(`Foram encontradas ${violacoes.length} referências inválidas após a atualização do banco`);

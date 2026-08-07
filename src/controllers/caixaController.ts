@@ -1,16 +1,31 @@
 import { Request, Response } from "express";
+import { Transaction } from "sequelize";
+import { sequelize } from "../database/database.js";
 import { Caixa } from "../models/caixa.js";
-import { Pedido } from "../models/pedido.js";
 import { ItemPedido } from "../models/itemPedido.js";
-import { Op } from "sequelize";
-
+import { Pedido } from "../models/pedido.js";
+import { obterResumoCaixa } from "../services/caixaService.js";
 
 export const abrirCaixa = async (_req: Request, res: Response) => {
     try {
-        const caixaAberto = await Caixa.findOne({ where: { status: "aberto" } });
-        if (caixaAberto) return res.status(400).json({ msg: "Já existe um caixa aberto" });
+        const caixa = await sequelize.transaction(
+            { type: Transaction.TYPES.IMMEDIATE },
+            async transaction => {
+                const caixaAberto = await Caixa.findOne({
+                    where: { status: "aberto" },
+                    transaction
+                });
+                if (caixaAberto) return null;
 
-        const caixa = await Caixa.create({ status: "aberto" });
+                return Caixa.create({
+                    status: "aberto",
+                    dataAbertura: new Date(),
+                    totalVendido: 0
+                }, { transaction });
+            }
+        );
+
+        if (!caixa) return res.status(400).json({ msg: "Já existe um caixa aberto" });
         return res.status(201).json({ msg: "Caixa aberto com sucesso", caixaId: caixa.id });
     } catch (error) {
         console.error(error);
@@ -20,38 +35,59 @@ export const abrirCaixa = async (_req: Request, res: Response) => {
 
 export const fecharCaixa = async (_req: Request, res: Response) => {
     try {
-        const caixa = await Caixa.findOne({ where: { status: "aberto" } });
-        if (!caixa) return res.status(400).json({ msg: "Não há caixa aberto" });
+        const resultado = await sequelize.transaction(
+            { type: Transaction.TYPES.IMMEDIATE },
+            async transaction => {
+                const caixa = await Caixa.findOne({
+                    where: { status: "aberto" },
+                    transaction
+                });
+                if (!caixa) return null;
 
-        // Buscar pedidos pagos que ainda não foram associados a nenhum caixa
-        const pedidos = await Pedido.findAll({
-            where: {
-                status: "pago",
-                caixaId: { [Op.is]: null } as any
+                const resumo = await obterResumoCaixa(caixa, transaction);
+                await caixa.update({
+                    totalVendido: resumo.totalVendido,
+                    status: "fechado",
+                    dataFechamento: new Date()
+                }, { transaction });
+
+                return resumo;
             }
-        });
-
-
-        // Atualizar caixaId nos pedidos
-        await Promise.all(
-            pedidos.map(p => {
-                p.caixaId = caixa.id;
-                return p.save();
-            })
         );
 
-        const todosPedidosDoCaixa = await Pedido.findAll({ where: { caixaId: caixa.id, status: "pago" } });
-        const totalVendido = todosPedidosDoCaixa.reduce((acc, pedido) => acc + pedido.total, 0);
-
-        caixa.totalVendido = totalVendido;
-        caixa.status = "fechado";
-        caixa.dataFechamento = new Date();
-        await caixa.save();
-
-        return res.json({ msg: "Caixa fechado", totalVendido });
+        if (!resultado) return res.status(400).json({ msg: "Não há caixa aberto" });
+        return res.json({
+            msg: "Caixa fechado",
+            totalVendido: resultado.totalVendido,
+            totaisPorPagamento: resultado.totaisPorPagamento
+        });
     } catch (error) {
         console.error(error);
         return res.status(500).json({ msg: "Erro ao fechar caixa" });
+    }
+};
+
+export const caixaAtual = async (_req: Request, res: Response) => {
+    try {
+        const caixa = await Caixa.findOne({
+            where: { status: "aberto" },
+            order: [["dataAbertura", "DESC"]]
+        });
+
+        if (!caixa) {
+            return res.json({
+                caixa: null,
+                totalVendido: 0,
+                totaisPorPagamento: { dinheiro: 0, pix: 0, cartao: 0, nota: 0 },
+                movimentacoes: []
+            });
+        }
+
+        const resumo = await obterResumoCaixa(caixa);
+        return res.json({ caixa, ...resumo });
+    } catch (error) {
+        console.error(error);
+        return res.status(500).json({ msg: "Erro ao carregar o caixa atual" });
     }
 };
 
@@ -68,6 +104,7 @@ export const listarCaixas = async (_req: Request, res: Response) => {
 export const caixaVendas = async (_req: Request, res: Response) => {
     try {
         const vendas = await Pedido.findAll({
+            where: { status: "pago" },
             include: [{ model: ItemPedido, as: "itens" }]
         });
 
@@ -110,12 +147,9 @@ export const caixaVendas = async (_req: Request, res: Response) => {
             });
         });
 
-        res.json(resumo);
+        return res.json(resumo);
     } catch (error) {
         console.error("Erro caixaVendas:", error);
-        res.status(400).json({ error: "Erro ao carregar vendas" });
+        return res.status(400).json({ error: "Erro ao carregar vendas" });
     }
 };
-
-
-

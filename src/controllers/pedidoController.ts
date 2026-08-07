@@ -6,6 +6,7 @@ import { Caixa } from "../models/caixa.js";
 import { Produto } from "../models/produto.js";
 import { PagamentoPedido } from "../models/pagamentoPedido.js";
 import { sequelize } from "../database/database.js";
+import { Transaction } from "sequelize";
 
 const formasPagamento = ["dinheiro", "pix", "cartao", "nota"] as const;
 const emCentavos = (valor: unknown) => Math.round(Number(valor) * 100);
@@ -156,7 +157,12 @@ export const criarPedido = async (req: Request, res: Response) => {
         const total = itens.reduce((acc: number, item: any) => acc + item.quantidade * item.precoUnitario, 0);
 
         // Criar pedido
-        const pedido = await Pedido.create({ clienteId: cliente.id, total, status: "em_preparo" });
+        const pedido = await Pedido.create({
+            clienteId: cliente.id,
+            caixaId: caixaAberto.id,
+            total,
+            status: "em_preparo"
+        });
 
         // Criar itens
         const itensCriados = await Promise.all(
@@ -215,14 +221,17 @@ export const atualizarStatusPedido = async (req: Request, res: Response) => {
         const { pedidoId } = req.params;
         const { status } = req.body;
 
-        if (!["em_preparo", "concluido", "pago"].includes(status)) {
+        if (status === "pago") {
+            return res.status(400).json({ msg: "Finalize o pedido registrando o pagamento" });
+        }
+        if (!["em_preparo", "concluido"].includes(status)) {
             return res.status(400).json({ msg: "Status inválido" });
         }
 
         const pedido = await Pedido.findByPk(pedidoId);
         if (!pedido) return res.status(404).json({ msg: "Pedido não encontrado" });
 
-        pedido.status = status as "em_preparo" | "concluido" | "pago";
+        pedido.status = status as "em_preparo" | "concluido";
         await pedido.save();
 
         return res.json({ msg: "Status atualizado com sucesso", pedido });
@@ -236,59 +245,83 @@ export const registrarPagamento = async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
         const { formaPagamento, valor, descricao, itens } = req.body;
-        const pedido = await Pedido.findByPk(id, {
-            include: [
-                { model: PagamentoPedido, as: "pagamentos" },
-                { model: ItemPedido, as: "itens" }
-            ]
-        });
-        if (!pedido) return res.status(404).json({ msg: "Pedido não encontrado" });
         if (!formasPagamento.includes(formaPagamento)) {
             return res.status(400).json({ msg: "Forma de pagamento inválida" });
         }
 
-        const total = emCentavos(pedido.total);
-        const jaPago = (pedido.pagamentos || []).reduce((soma, p) => soma + emCentavos(p.valor), 0);
-        const saldo = total - jaPago;
-        const recebido = valor === undefined ? saldo : emCentavos(valor);
-        if (!Number.isFinite(recebido) || recebido <= 0) {
-            return res.status(400).json({ msg: "Informe um valor de pagamento válido" });
-        }
-        if (recebido > saldo) {
-            return res.status(400).json({ msg: `O pagamento excede o saldo de R$ ${(saldo / 100).toFixed(2)}` });
-        }
+        const resultado = await sequelize.transaction(
+            { type: Transaction.TYPES.IMMEDIATE },
+            async transaction => {
+                const caixaAberto = await Caixa.findOne({
+                    where: { status: "aberto" },
+                    transaction
+                });
+                if (!caixaAberto) {
+                    return { erro: "Não é possível receber pagamento com o caixa fechado", status: 400 };
+                }
 
-        const resultadoAlocacao = criarAlocacoes(
-            itens,
-            recebido,
-            pedido.itens || [],
-            pedido.pagamentos || []
+                const pedido = await Pedido.findByPk(id, {
+                    include: [
+                        { model: PagamentoPedido, as: "pagamentos" },
+                        { model: ItemPedido, as: "itens" }
+                    ],
+                    transaction
+                });
+                if (!pedido) return { erro: "Pedido não encontrado", status: 404 };
+
+                const total = emCentavos(pedido.total);
+                const jaPago = (pedido.pagamentos || []).reduce((soma, p) => soma + emCentavos(p.valor), 0);
+                const saldo = total - jaPago;
+                const recebido = valor === undefined ? saldo : emCentavos(valor);
+                if (!Number.isFinite(recebido) || recebido <= 0) {
+                    return { erro: "Informe um valor de pagamento válido", status: 400 };
+                }
+                if (recebido > saldo) {
+                    return {
+                        erro: `O pagamento excede o saldo de R$ ${(saldo / 100).toFixed(2)}`,
+                        status: 400
+                    };
+                }
+
+                const resultadoAlocacao = criarAlocacoes(
+                    itens,
+                    recebido,
+                    pedido.itens || [],
+                    pedido.pagamentos || []
+                );
+                if (resultadoAlocacao.erro) {
+                    return { erro: resultadoAlocacao.erro, status: 400 };
+                }
+
+                await PagamentoPedido.create({
+                    pedidoId: pedido.id,
+                    caixaId: caixaAberto.id,
+                    valor: recebido / 100,
+                    formaPagamento,
+                    descricao: descricao ? String(descricao).slice(0, 120) : null,
+                    itens: resultadoAlocacao.alocacoes.length ? JSON.stringify(resultadoAlocacao.alocacoes) : null
+                }, { transaction });
+                const quitado = jaPago + recebido === total;
+                await pedido.update({
+                    status: quitado ? "pago" : pedido.status,
+                    formaPagamento: quitado && jaPago === 0 ? formaPagamento : null
+                }, { transaction });
+
+                const saldoRestante = saldo - recebido;
+                return {
+                    msg: saldoRestante === 0 ? "Conta paga com sucesso" : "Pagamento parcial registrado",
+                    valorPago: recebido / 100,
+                    saldoRestante: saldoRestante / 100,
+                    quitado: saldoRestante === 0
+                };
+            }
         );
-        if (resultadoAlocacao.erro) {
-            return res.status(400).json({ msg: resultadoAlocacao.erro });
+
+        if ("erro" in resultado) {
+            return res.status(resultado.status || 400).json({ msg: resultado.erro });
         }
-
-        await sequelize.transaction(async transaction => {
-            await PagamentoPedido.create({
-                pedidoId: pedido.id,
-                valor: recebido / 100,
-                formaPagamento,
-                descricao: descricao ? String(descricao).slice(0, 120) : null,
-                itens: resultadoAlocacao.alocacoes.length ? JSON.stringify(resultadoAlocacao.alocacoes) : null
-            }, { transaction });
-            const quitado = jaPago + recebido === total;
-            await pedido.update({
-                status: quitado ? "pago" : pedido.status,
-                formaPagamento: quitado && jaPago === 0 ? formaPagamento : null
-            }, { transaction });
-        });
-
-        const saldoRestante = saldo - recebido;
         return res.json({
-            msg: saldoRestante === 0 ? "Conta paga com sucesso" : "Pagamento parcial registrado",
-            valorPago: recebido / 100,
-            saldoRestante: saldoRestante / 100,
-            quitado: saldoRestante === 0
+            ...resultado
         });
     } catch (error) {
         console.error(error);
@@ -363,8 +396,13 @@ export const adicionarItem = async (req: Request, res: Response) => {
         const { id } = req.params;
         const { produtoId, quantidade } = req.body;
 
-        const pedido = await Pedido.findByPk(id);
+        const pedido = await Pedido.findByPk(id, {
+            include: [{ model: PagamentoPedido, as: "pagamentos" }]
+        });
         if (!pedido) return res.status(404).json({ msg: "Pedido não encontrado" });
+        if (pedido.status === "pago" || pedido.pagamentos?.length) {
+            return res.status(400).json({ msg: "Não é possível alterar itens após registrar pagamento" });
+        }
 
         const produto = await Produto.findByPk(produtoId);
         if (!produto) return res.status(404).json({ msg: "Produto não encontrado" });
@@ -395,6 +433,14 @@ export const adicionarItem = async (req: Request, res: Response) => {
 export const removerItem = async (req: Request, res: Response) => {
     try {
         const { pedidoId, itemId } = req.params;
+        const pedido = await Pedido.findByPk(pedidoId, {
+            include: [{ model: PagamentoPedido, as: "pagamentos" }]
+        });
+        if (!pedido) return res.status(404).json({ msg: "Pedido não encontrado" });
+        if (pedido.status === "pago" || pedido.pagamentos?.length) {
+            return res.status(400).json({ msg: "Não é possível alterar itens após registrar pagamento" });
+        }
+
         const item = await ItemPedido.findOne({ where: { id: itemId, pedidoId } });
         if (!item) return res.status(404).json({ msg: "Item não encontrado" });
 

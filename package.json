@@ -8,6 +8,8 @@
     "start": "tsc && npx electron ./dist/main.js",
     "build": "tsc && electron-builder",
     "dev": "node src/server.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "tsc && node --test tests/*.test.mjs",
     "release": "electron-builder --publish always"
   },
   "dependencies": {

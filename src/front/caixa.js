@@ -6,14 +6,13 @@ const ipcSistema = typeof require === "function" ? require("electron").ipcRender
 
 let caixaAberto = null;
 let caixas = [];
+let movimentacoesCaixa = [];
 let ultimoStatusAtualizacao = null;
 
-function formasDoPedido(pedido) {
-    if (pedido.pagamentos?.length) {
-        return [...new Set(pedido.pagamentos.map(p => p.formaPagamento.toUpperCase()))].join(" + ");
-    }
-    return pedido.formaPagamento?.toUpperCase() || "-";
-}
+const formatarMoeda = valor => Number(valor || 0).toLocaleString("pt-BR", {
+    style: "currency",
+    currency: "BRL"
+});
 
 
 function mostrarNotificacao(msg, tipo = "success") {
@@ -35,9 +34,13 @@ function mostrarNotificacao(msg, tipo = "success") {
 // Carregar status do caixa
 async function carregarCaixa() {
     try {
-        const res = await fetch("http://localhost:3000/api/caixas");
+        const res = await fetch("http://localhost:3000/api/caixa/atual");
         const data = await res.json();
-        caixaAberto = data.find(c => !c.dataFechamento);
+        if (!res.ok) throw new Error(data.msg || "Erro ao consultar o caixa");
+
+        caixaAberto = data.caixa;
+        movimentacoesCaixa = data.movimentacoes || [];
+        atualizarTotais(data.totalVendido, data.totaisPorPagamento);
 
         if (caixaAberto) {
             statusCaixa.textContent = `Aberto em ${new Date(caixaAberto.dataAbertura).toLocaleString()}`;
@@ -48,71 +51,51 @@ async function carregarCaixa() {
             statusCaixa.style.color = "#ef4444";
             tbodyHistorico.innerHTML = `<tr><td colspan="6">Nenhum caixa aberto no momento.</td></tr>`;
         }
+
+        document.getElementById("abrirCaixaBtn").disabled = Boolean(caixaAberto);
+        document.getElementById("fecharCaixaBtn").disabled = !caixaAberto;
     } catch (err) {
         console.error("Erro ao carregar caixa:", err);
+        mostrarNotificacao(err.message || "Erro ao carregar caixa", "error");
     }
 }
 
 // Carregar movimentações
-async function carregarMovimentacoes() {
-    try {
-        const res = await fetch("http://localhost:3000/api/pedidos");
-        const pedidos = await res.json();
+function carregarMovimentacoes() {
+    const filtro = document.getElementById("filtroSelect").value;
+    const movimentacoesFiltradas = filtro === "todos"
+        ? movimentacoesCaixa
+        : movimentacoesCaixa.filter(movimentacao => movimentacao.formaPagamento === filtro);
 
-        const pedidosDoCaixa = pedidos.filter(p => new Date(p.data) >= new Date(caixaAberto.dataAbertura));
-
-        if (pedidosDoCaixa.length === 0) {
-            tbodyHistorico.innerHTML = `<tr><td colspan="6">Nenhuma movimentação neste caixa.</td></tr>`;
-            totalVendido.textContent = "R$ 0,00";
-            return;
-        }
-
-        tbodyHistorico.innerHTML = pedidosDoCaixa.map(p => `
-            <tr>
-                <td>${p.id}</td>
-                <td>${p.Cliente?.nome || "-"}</td>
-                <td>${p.itens?.map(i => `${i.descricao} x${i.quantidade}`).join(", ") || "-"}</td>
-                <td>R$ ${p.total.toFixed(2)}</td>
-                <td>${formasDoPedido(p)}</td>
-                <td>${new Date(p.data).toLocaleString()}</td>
-            </tr>
-        `).join("");
-
-        atualizarTotais(pedidosDoCaixa);
-    } catch (err) {
-        console.error("Erro ao carregar movimentações:", err);
+    if (movimentacoesFiltradas.length === 0) {
+        tbodyHistorico.innerHTML = `<tr><td colspan="6">${
+            filtro === "todos"
+                ? "Nenhuma movimentação neste caixa."
+                : `Nenhuma movimentação em ${filtro}.`
+        }</td></tr>`;
+        return;
     }
+
+    tbodyHistorico.innerHTML = movimentacoesFiltradas.map(movimentacao => `
+        <tr>
+            <td>${movimentacao.pedidoId}</td>
+            <td>${movimentacao.cliente || "-"}</td>
+            <td>${movimentacao.itens?.map(i => `${i.descricao} x${i.quantidade}`).join(", ") || "-"}</td>
+            <td>${formatarMoeda(movimentacao.valorRecebido)}</td>
+            <td>${movimentacao.formaPagamento?.toUpperCase() || "-"}</td>
+            <td>${new Date(movimentacao.data).toLocaleString()}</td>
+        </tr>
+    `).join("");
 }
 
 // Atualizar totais
-function atualizarTotais(pedidos) {
-    let total = 0, totalDinheiro = 0, totalPix = 0, totalCartao = 0, totalNota = 0;
-
-    pedidos.forEach(p => {
-        if (p.status === "pago") {
-            total += p.total;
-            if (p.pagamentos?.length) {
-                p.pagamentos.forEach(pg => {
-                    if (pg.formaPagamento === "dinheiro") totalDinheiro += Number(pg.valor);
-                    if (pg.formaPagamento === "pix") totalPix += Number(pg.valor);
-                    if (pg.formaPagamento === "cartao") totalCartao += Number(pg.valor);
-                    if (pg.formaPagamento === "nota") totalNota += Number(pg.valor);
-                });
-            } else {
-                if (p.formaPagamento === "dinheiro") totalDinheiro += p.total;
-                if (p.formaPagamento === "pix") totalPix += p.total;
-                if (p.formaPagamento === "cartao") totalCartao += p.total;
-                if (p.formaPagamento === "nota") totalNota += p.total;
-            }
-        }
-    });
-
-    totalVendido.textContent = `R$ ${total.toFixed(2)}`;
+function atualizarTotais(total = 0, totais = {}) {
+    totalVendido.textContent = formatarMoeda(total);
     totaisPagamento.innerHTML = `
-        <li>Dinheiro: R$ ${totalDinheiro.toFixed(2)}</li>
-        <li>PIX: R$ ${totalPix.toFixed(2)}</li>
-        <li>Cartão: R$ ${totalCartao.toFixed(2)}</li>
-        <li>Nota: R$ ${totalNota.toFixed(2)}</li>
+        <li>Dinheiro: ${formatarMoeda(totais.dinheiro)}</li>
+        <li>PIX: ${formatarMoeda(totais.pix)}</li>
+        <li>Cartão: ${formatarMoeda(totais.cartao)}</li>
+        <li>Nota: ${formatarMoeda(totais.nota)}</li>
     `;
 }
 
@@ -122,10 +105,12 @@ document.getElementById("abrirCaixaBtn").addEventListener("click", async () => {
     try {
         const res = await fetch("http://localhost:3000/api/caixa/abrir", { method: "POST" });
         const data = await res.json();
+        if (!res.ok) return mostrarNotificacao(data.msg || "Erro ao abrir caixa", "error");
         mostrarNotificacao(data.msg);
-        carregarCaixa();
+        await carregarCaixa();
     } catch (err) {
         console.error("Erro ao abrir caixa:", err);
+        mostrarNotificacao("Erro ao abrir caixa", "error");
     }
 });
 
@@ -134,10 +119,12 @@ document.getElementById("fecharCaixaBtn").addEventListener("click", async () => 
     try {
         const res = await fetch("http://localhost:3000/api/caixa/fechar", { method: "POST" });
         const data = await res.json();
-        mostrarNotificacao(`${data.msg}. Total vendido: R$ ${data.totalVendido.toFixed(2)}`);
-        carregarCaixa();
+        if (!res.ok) return mostrarNotificacao(data.msg || "Erro ao fechar caixa", "error");
+        mostrarNotificacao(`${data.msg}. Total recebido: ${formatarMoeda(data.totalVendido)}`);
+        await carregarCaixa();
     } catch (err) {
         console.error("Erro ao fechar caixa:", err);
+        mostrarNotificacao("Erro ao fechar caixa", "error");
     }
 });
 
@@ -149,7 +136,11 @@ const tbodyHistoricoCaixas = document.querySelector("#tabelaHistoricoCaixas tbod
 
 historicoCaixasBtn.addEventListener("click", async () => {
     try {
-        caixas = await fetch("http://localhost:3000/api/caixa/historico").then(res => res.json());
+        const resposta = await fetch("http://localhost:3000/api/caixa/historico");
+        caixas = await resposta.json();
+        if (!resposta.ok || !Array.isArray(caixas)) {
+            throw new Error(caixas.msg || "Erro ao carregar histórico");
+        }
 
         tbodyHistoricoCaixas.innerHTML = caixas.map(c => `
             <tr>
@@ -157,10 +148,11 @@ historicoCaixasBtn.addEventListener("click", async () => {
                 <td>${c.status.toUpperCase()}</td>
                 <td>${new Date(c.dataAbertura).toLocaleString()}</td>
                 <td>${c.dataFechamento ? new Date(c.dataFechamento).toLocaleString() : "-"}</td>
-                <td>R$ ${c.totalVendido.toFixed(2)}</td>
-                <td>R$ ${c.totaisPorPagamento.dinheiro.toFixed(2)}</td>
-                <td>R$ ${c.totaisPorPagamento.pix.toFixed(2)}</td>
-                <td>R$ ${c.totaisPorPagamento.cartao.toFixed(2)}</td>
+                <td>${formatarMoeda(c.totalVendido)}</td>
+                <td>${formatarMoeda(c.totaisPorPagamento.dinheiro)}</td>
+                <td>${formatarMoeda(c.totaisPorPagamento.pix)}</td>
+                <td>${formatarMoeda(c.totaisPorPagamento.cartao)}</td>
+                <td>${formatarMoeda(c.totaisPorPagamento.nota)}</td>
                 <td><button onclick="verPedidosDoCaixa(${c.caixaId})">Visualizar</button></td>
             </tr>
         `).join("");
@@ -168,6 +160,7 @@ historicoCaixasBtn.addEventListener("click", async () => {
         modalHistorico.style.display = "flex";
     } catch (err) {
         console.error("Erro ao carregar histórico de caixas:", err);
+        mostrarNotificacao(err.message || "Erro ao carregar histórico", "error");
     }
 });
 
@@ -180,16 +173,17 @@ function verPedidosDoCaixa(caixaId) {
     if (!caixa) return;
 
     const tbody = document.querySelector("#pedidosDoCaixa tbody");
-    tbody.innerHTML = caixa.pedido.map(p => `
+    const movimentacoes = caixa.movimentacoes || [];
+    tbody.innerHTML = movimentacoes.length ? movimentacoes.map(movimentacao => `
         <tr>
-            <td>${p.id}</td>
-            <td>${p.cliente}</td>
-            <td>${p.itens?.map(i => `${i.descricao} x${i.quantidade}`).join(", ") || "-"}</td>
-            <td>R$ ${p.total.toFixed(2)}</td>
-            <td>${formasDoPedido(p)}</td>
-            <td>${new Date(p.data).toLocaleString()}</td>
+            <td>${movimentacao.pedidoId}</td>
+            <td>${movimentacao.cliente}</td>
+            <td>${movimentacao.itens?.map(i => `${i.descricao} x${i.quantidade}`).join(", ") || "-"}</td>
+            <td>${formatarMoeda(movimentacao.valorRecebido)}</td>
+            <td>${movimentacao.formaPagamento?.toUpperCase() || "-"}</td>
+            <td>${new Date(movimentacao.data).toLocaleString()}</td>
         </tr>
-    `).join("");
+    `).join("") : `<tr><td colspan="6">Nenhuma movimentação neste caixa.</td></tr>`;
 
     document.getElementById("modalPedidosCaixa").style.display = "flex";
 }
@@ -246,36 +240,7 @@ fecharModalVendas.addEventListener("click", () => {
 
 const filtroSelect = document.getElementById("filtroSelect");
 
-filtroSelect.addEventListener("change", async () => {
-    try {
-        const res = await fetch("http://localhost:3000/api/pedidos");
-        const pedidos = await res.json();
-        const pedidosDoCaixa = pedidos.filter(p => new Date(p.data) >= new Date(caixaAberto.dataAbertura));
-
-        const filtro = filtroSelect.value;
-        const pedidosFiltrados = filtro === "todos"
-            ? pedidosDoCaixa
-            : pedidosDoCaixa.filter(p => p.formaPagamento === filtro || p.pagamentos?.some(pg => pg.formaPagamento === filtro));
-
-        if (pedidosFiltrados.length === 0) {
-            tbodyHistorico.innerHTML = `<tr><td colspan="6">Nenhuma movimentação com ${filtro === "todos" ? "qualquer" : filtro}.</td></tr>`;
-            return;
-        }
-
-        tbodyHistorico.innerHTML = pedidosFiltrados.map(p => `
-            <tr>
-                <td>${p.id}</td>
-                <td>${p.Cliente?.nome || "-"}</td>
-                <td>${p.itens?.map(i => `${i.descricao} x${i.quantidade}`).join(", ") || "-"}</td>
-                <td>R$ ${p.total.toFixed(2)}</td>
-                <td>${formasDoPedido(p)}</td>
-                <td>${new Date(p.data).toLocaleString()}</td>
-            </tr>
-        `).join("");
-    } catch (err) {
-        console.error("Erro ao filtrar pedidos:", err);
-    }
-});
+filtroSelect.addEventListener("change", carregarMovimentacoes);
 
 // Configurações, backups e atualizações
 const modalConfiguracoes = document.getElementById("modalConfiguracoes");

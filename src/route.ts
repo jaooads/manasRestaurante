@@ -21,6 +21,7 @@ router.delete("/pedidos/:pedidoId/removerItem/:itemId", PedidoController.remover
 // --------- CAIXA ---------
 router.post("/caixa/abrir", CaixaController.abrirCaixa);
 router.post("/caixa/fechar", CaixaController.fecharCaixa);
+router.get("/caixa/atual", CaixaController.caixaAtual);
 router.get("/caixas", CaixaController.listarCaixas);
 router.get("/caixaVendas", CaixaController.caixaVendas);
 
