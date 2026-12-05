@@ -10,6 +10,7 @@
     "dev": "node src/server.ts",
     "typecheck": "tsc --noEmit",
     "test": "tsc && node --test tests/*.test.mjs",
+    "demo:faturamento": "tsc && node scripts/gerar-faturamento-demo.mjs",
     "release": "electron-builder --publish always"
   },
   "dependencies": {
