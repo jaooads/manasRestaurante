@@ -97,9 +97,9 @@ export async function gerarFaturamentoPdf(dados: FaturamentoCliente, { emissao =
     doc.moveTo(margem, 123).lineTo(doc.page.width - margem, 123).strokeColor(verde).stroke();
 
     doc.font("Helvetica").fontSize(11).fillColor(texto)
-        .text("Empresa: Manas Restaurante", margem, 139)
-        .text(`Cliente: ${limpar(dados.cliente.nome)}`, { width: largura })
-        .text(`Período: ${dataBR(dados.dataInicio)} a ${dataBR(dados.dataFim)}`);
+        .text("Empresa: Manas Restaurante", margem, 139, { lineGap: 4 })
+        .text(`Cliente: ${limpar(dados.cliente.nome)}`, { width: largura, lineGap: 4 })
+        .text(`Período: ${dataBR(dados.dataInicio)} a ${dataBR(dados.dataFim)}`, { lineGap: 4 });
     y = doc.y + 19;
     cabecalhoTabela();
 

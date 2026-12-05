@@ -115,6 +115,8 @@ details summary { cursor: pointer; color: #93c5fd; white-space: nowrap; }
 .faturamento-cliente .filtros-cliente { grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); }
 .faturamento-cliente button:disabled { opacity: .6; cursor: wait; }
 .faturamento-cliente [role="status"]:empty { display: none; }
+#resultadoClienteFaturamento { margin-top: 20px; }
+#resultadoClienteFaturamento .topo-acoes { gap: 14px; }
 .resumo-cliente { display: flex; flex-wrap: wrap; gap: 12px 28px; margin: 16px 0; }
 .resumo-cliente dt { font-size: 13px; color: var(--texto-suave); }
 .resumo-cliente dd { margin: 4px 0 0; font-weight: 700; }
