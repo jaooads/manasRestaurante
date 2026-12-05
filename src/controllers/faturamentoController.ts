@@ -4,10 +4,10 @@ import { Pedido } from "../models/pedido.js";
 import { Cliente } from "../models/cliente.js";
 import { ItemPedido } from "../models/itemPedido.js";
 import { PagamentoPedido } from "../models/pagamentoPedido.js";
+import { centavos, pagamentosDoPedido } from "../services/faturamentoValores.js";
 
 const formasValidas = ["dinheiro", "pix", "cartao", "nota"] as const;
 const statusValidos = ["em_preparo", "concluido", "pago"] as const;
-const centavos = (valor: unknown) => Math.round(Number(valor || 0) * 100);
 const reais = (valor: number) => valor / 100;
 
 function inicioDoDia(data: string) {
@@ -26,30 +26,6 @@ function chaveDia(data: Date | string) {
     const mes = String(valor.getMonth() + 1).padStart(2, "0");
     const dia = String(valor.getDate()).padStart(2, "0");
     return `${ano}-${mes}-${dia}`;
-}
-
-function pagamentosDoPedido(pedido: Pedido) {
-    if (pedido.pagamentos?.length) {
-        return pedido.pagamentos.map(pagamento => ({
-            id: pagamento.id,
-            valor: centavos(pagamento.valor),
-            forma: pagamento.formaPagamento,
-            data: pagamento.data,
-            descricao: pagamento.descricao
-        }));
-    }
-
-    if (pedido.status === "pago" && pedido.formaPagamento) {
-        return [{
-            id: null,
-            valor: centavos(pedido.total),
-            forma: pedido.formaPagamento,
-            data: pedido.data,
-            descricao: "Pagamento integral"
-        }];
-    }
-
-    return [];
 }
 
 export const obterFaturamento = async (req: Request, res: Response) => {
