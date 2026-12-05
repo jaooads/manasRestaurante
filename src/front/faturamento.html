@@ -24,6 +24,58 @@
     </header>
 
     <main>
+        <section class="painel faturamento-cliente" aria-labelledby="tituloFaturamentoCliente">
+            <h2 id="tituloFaturamentoCliente">Faturamento por cliente</h2>
+            <form id="faturamentoClienteForm" class="filtros-grid filtros-cliente">
+                <label>Pesquisar pelo nome
+                    <input type="search" id="pesquisaClienteFaturamento" placeholder="Nome do cliente" aria-controls="clienteFaturamento">
+                </label>
+                <label>Cliente
+                    <select id="clienteFaturamento" required disabled></select>
+                </label>
+                <label>Data inicial
+                    <input type="date" id="inicioClienteFaturamento" required>
+                </label>
+                <label>Data final
+                    <input type="date" id="fimClienteFaturamento" required>
+                </label>
+                <button id="consultarClienteFaturamento" type="submit" disabled>Consultar faturamento</button>
+            </form>
+            <p id="mensagemClienteFaturamento" role="status" aria-live="polite"></p>
+            <div id="resultadoClienteFaturamento" hidden>
+                <div class="secao-titulo">
+                    <h3 id="identificacaoClienteFaturamento"></h3>
+                    <div class="topo-acoes">
+                        <button type="button" id="visualizarClientePdf" class="botao-secundario">Visualizar PDF</button>
+                        <button type="button" id="baixarClientePdf">Baixar PDF</button>
+                    </div>
+                </div>
+                <dl id="resumoClienteFaturamento" class="resumo-cliente"></dl>
+                <div class="tabela-cliente">
+                    <table aria-label="Consumo por data e produto">
+                        <thead><tr><th>Data</th><th>Descrição</th><th>Quantidade</th><th>Valor unitário</th><th>Total</th></tr></thead>
+                        <tbody id="linhasClienteFaturamento"></tbody>
+                    </table>
+                </div>
+                <details id="pedidosClienteFaturamento">
+                    <summary>Pedidos do período</summary>
+                    <div class="tabela-cliente">
+                        <table aria-label="Pedidos e pagamentos">
+                            <thead><tr><th>Pedido</th><th>Data</th><th>Situação</th><th>Total</th><th>Recebido</th><th>Em aberto</th></tr></thead>
+                            <tbody id="linhasPedidosClienteFaturamento"></tbody>
+                        </table>
+                    </div>
+                </details>
+            </div>
+            <dialog id="previewClientePdf" aria-labelledby="tituloPreviewClientePdf">
+                <div class="secao-titulo">
+                    <h3 id="tituloPreviewClientePdf">Prévia do faturamento</h3>
+                    <form method="dialog"><button class="botao-secundario">Fechar</button></form>
+                </div>
+                <iframe id="documentoClientePdf" title="Demonstrativo de faturamento em PDF"></iframe>
+            </dialog>
+        </section>
+
         <section class="painel filtros-painel">
             <div class="secao-titulo">
                 <div>
@@ -178,5 +230,6 @@
     </main>
 
     <script src="faturamento.js"></script>
+    <script src="faturamentoCliente.js"></script>
 </body>
 </html>

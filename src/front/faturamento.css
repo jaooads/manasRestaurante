@@ -109,3 +109,19 @@ details summary { cursor: pointer; color: #93c5fd; white-space: nowrap; }
     table { font-size: 10px; }
     th { color: #111827; background: #e5e7eb; }
 }
+.faturamento-cliente { margin-bottom: 18px; }
+.faturamento-cliente h2 { margin: 0 0 16px; font-size: 19px; }
+.faturamento-cliente h3 { margin: 0; font-size: 16px; }
+.faturamento-cliente .filtros-cliente { grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); }
+.faturamento-cliente button:disabled { opacity: .6; cursor: wait; }
+.faturamento-cliente [role="status"]:empty { display: none; }
+.resumo-cliente { display: flex; flex-wrap: wrap; gap: 12px 28px; margin: 16px 0; }
+.resumo-cliente dt { font-size: 13px; color: var(--texto-suave); }
+.resumo-cliente dd { margin: 4px 0 0; font-weight: 700; }
+.tabela-cliente { overflow-x: auto; }
+.tabela-cliente th:nth-child(n+3), .tabela-cliente td:nth-child(n+3) { text-align: right; }
+#pedidosClienteFaturamento { margin-top: 14px; }
+#previewClientePdf { width: min(94vw, 1000px); max-height: 94vh; background: #fff; color: #26332d; border: 0; border-radius: 8px; }
+#previewClientePdf::backdrop { background: #0009; }
+#documentoClientePdf { display: block; width: 100%; height: 74vh; border: 0; }
+@media print { .faturamento-cliente { display: none; } }

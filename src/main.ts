@@ -200,6 +200,7 @@ function createWindow() {
       nodeIntegration: true,
       contextIsolation: false,
       sandbox: false,
+      plugins: true,
     },
   });
 

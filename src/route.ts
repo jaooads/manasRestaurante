@@ -5,6 +5,7 @@ import * as ProdutoController from "./controllers/produtoController.js";
 import * as historicoCaixaController from "./controllers/historioCaixaController.js";
 import * as relatorioController from "./controllers/relatorioController.js";
 import * as faturamentoController from "./controllers/faturamentoController.js";
+import * as faturamentoCliente from "./controllers/faturamentoClienteController.js";
 const router = Router();
 
 // --------- PEDIDOS ---------
@@ -40,6 +41,9 @@ router.get("/relatorios", relatorioController.listarRelatorios);
 
 // --------- FATURAMENTO ---------
 router.get("/faturamento", faturamentoController.obterFaturamento);
+router.get("/caixa/faturamento/clientes", faturamentoCliente.listarClientes);
+router.get("/caixa/faturamento/clientes/:clienteId", faturamentoCliente.consultar);
+router.get("/caixa/faturamento/clientes/:clienteId/pdf", faturamentoCliente.exportarPdf);
 
 
 export default router;
